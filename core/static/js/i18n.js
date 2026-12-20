@@ -105,18 +105,18 @@ export const I18N_DICT = {
   },
 };
 
-let currentLang = localStorage.getItem("kaw_lang") || "ru";
+let currentLang = localStorage.getItem("kaw_lang") || "en";
 
 export function getLang() {
   return currentLang;
 }
 
 export function t(key) {
-  return I18N_DICT[currentLang]?.[key] || I18N_DICT.ru[key] || key;
+  return I18N_DICT[currentLang]?.[key] || I18N_DICT.en[key] || key;
 }
 
 export function applyLanguage(lang) {
-  if (!I18N_DICT[lang]) lang = "ru";
+  if (!I18N_DICT[lang]) lang = "en";
   currentLang = lang;
   document.documentElement.lang = lang;
   try { localStorage.setItem("kaw_lang", lang); } catch (_) {}

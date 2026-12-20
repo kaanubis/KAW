@@ -65,7 +65,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "minimize_to_tray_on_close": True,
     },
     "ui": {
-        "language": "ru",
+        "language": "en",
     },
 }
 

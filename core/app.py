@@ -2163,18 +2163,18 @@ async def update_desktop_config(body: DesktopConfigRequest) -> dict[str, Any]:
 
 
 class UiConfigRequest(BaseModel):
-    language: str = "ru"
+    language: str = "en"
 
 
 @app.get("/api/ui/config")
 async def get_ui_config() -> dict[str, Any]:
     cfg = config_manager.load_config()
-    return cfg.get("ui") or {"language": "ru"}
+    return cfg.get("ui") or {"language": "en"}
 
 
 @app.post("/api/ui/config")
 async def update_ui_config(body: UiConfigRequest) -> dict[str, Any]:
-    lang = body.language if body.language in ("ru", "uk", "en") else "ru"
+    lang = body.language if body.language in ("en", "uk", "ru") else "en"
     cfg = config_manager.load_config()
     cfg["ui"] = {"language": lang}
     config_manager.save_config(cfg)

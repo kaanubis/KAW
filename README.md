@@ -1,126 +1,96 @@
-# KaAnubis Audio Workbench (KAW) `0.1.0-beta`
+> 🌐 **Language:** **English (Default)** · [Українська](docs/README.uk.md) · [Русский](docs/README.ru.md)
 
-**Локальная модульная аудио-лаборатория для анализа, мастеринга, караоке-синхронизации, GPU-разделения стемов/MIDI и неразрушающего версионирования аудиофайлов.**
+# KaAnubis Audio Workbench (KAW) `v0.1.0-beta`
 
-`Windows 10/11` · `Native WebView2 (Zero-Console)` · `Python 3.12 + uv` · `CUDA 4GB VRAM Safe` · `VST3 Native GUI` · `LAN Mobile Companion` · `Telegram Bot` · `RU / UA / EN` · `MIT License`
+[![License: MIT](https://img.shields.io/badge/License-MIT-00E5FF.svg)](LICENSE)
+[![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0284C7.svg)](#quick-start)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12%20%28uv%20isolated%29-2DD4BF.svg)](#architecture)
 
-![KAW Studio — Laser Oscilloscope, Split Spectrogram A/B и Audio X-Ray](docs/screenshots/01_studio_main.png)
+**KaAnubis Audio Workbench (KAW)** is a local, standalone desktop audio workstation for Windows 10/11 built for **technical audio analysis (X-Ray), non-destructive A/B/R comparison with Loudness Match, 7-stage mastering + 64-bit VST3 hosting, karaoke subtitle sync, Beat Grid, GPU stem/MIDI decomposition, LAN Mobile Companion Mode, and a detachable Telegram bot**.
 
----
+Designed for high responsiveness on mid-range hardware (16 GB RAM, 4 GB VRAM NVIDIA GPU) with **zero browser chrome and zero console windows** (native Windows WebView2 shell + optional system tray).
 
-## Ключевые возможности
-
-- **🔬 Audio X-Ray и A/B/R-сравнение:** мгновенное переключение слотов `A` / `B` / `R` с **Loudness Match** (`⚖`), фильтры аудита (`SUB`, `MID`, `HIGH`, `MONO`, `DIM -18 дБ`), логарифмическая спектрограмма **`SPLIT SPEC A/B`**, живые 6-band RTA, гониометр, фаза, точный **Integrated/Short-Term LUFS**, **4× True Peak (dBTP)**, Crest Factor, BPM, тональность и автоматический **Технический вердикт**.
-- **🎚 7-ступенчатый Мастер-рэк + VST3 Inserts (Stage 6.5):** `Input Trim & DC` → `Subtractive EQ` → `M/S & Bass Mono` → `3-Band Multiband` → `Saturator & Glue` → `Reference Match (Slot R)` → **цепочка внешних VST3-плагинов** (с автогенерацией слайдеров и открытием родного GUI-окна `🎛 UI` + сохранением `raw_state`) → `True Peak Limiter (-1.0 dBTP) + TPDF Dither`. Поддержка **`PREVIEW LOOP`**, **`APPLY TO SELECTION`** (Region-Based Mastering с кросфейдом `XFADE`) и **`RENDER FULL TO B`**.
-- **🎤 Караоке-субтитры и Beat Grid:** разметка `[start -> end]` выделением на таймлайне или на лету (**Tap-to-Sync `F8`/`F9`**), вертикальный докинг (`DOCK: RIGHT/LEFT`), шрифты с поддержкой ударений (`GPOS mark`), Undo/Redo до 100 шагов, импорт/экспорт **`.SRT` / `.LRC` / `.VTT`**, а также **Beat Grid** (`TAP TEMPO`, `SNAP TO BEAT`, маркеры секций).
-- **🎛 GPU-декомпозиция Stems & MIDI (оптимизировано под 4 ГБ VRAM):** **Demucs v4** (`--segment 7`, авто-фолбэк при CUDA OOM) и **BS-Roformer** (`batch_size=1`) под строгим `GPU Semaphore(1)` + **Spotify Basic Pitch** (Canvas Piano Roll и экспорт `.mid`) в изолированных `uv`-окружениях.
-- **🗂 Неразрушающее CAS-хранилище (`SHA-256`) и Отчёты:** дедупликация оригиналов, хронологические деревья проектов, наследование тегов (`artist`, `album`, `genre`, `date`, `comment`), экспорт в `WAV 24/16+TPDF`, `FLAC`, `MP3 320k` и генерация автономных отчётов **`.HTML` / `.MD` / `.JSON`** с полной историей DSP-рецептов.
-- **📱 LAN Mobile Companion и автономный Telegram-бот:** доступ с телефона по локальной сети (6-значный PIN, `HttpOnly` cookie, 4 сенсорных экрана) и фоновый **Thin Bot Adapter** (`start_kaw_bot.bat`, команды `/recent`, `/status`, `/lan`, `/pair`, мобильный Inbox и удалённый мастеринг).
-- **🖥 Нативная Windows-оболочка и персонализация:** запуск без браузера и консоли (`core/kaw_desktop.py` на WebView2 + опциональный системный трей), **3 темы** (*Factory Laser*, *Obsidian Broadcast*, *Vintage Phosphor CRT*) + Песочница тем, локализация **`RU / UA / EN`**, режим **`1 COL / 2 COL`** и встроенная контекстная помощь (`PANEL HELP`).
+![KAW Studio Main View](docs/screenshots/01_studio_main.png)
 
 ---
 
-## Галерея интерфейса
+## Key Features
 
-### Студия: 2-колоночная сетка (`2 COL`), Project Explorer и Мастер-рэк
-![Студия — 2 COL, Project Explorer и Мастер-рэк](docs/screenshots/02_studio_mastering_vst3.png)
-
-### Библиотека: хронологические карточки проектов, фильтры и редактор метаданных
-![Библиотека — хронологические деревья, фильтры и экспорт](docs/screenshots/03_library.png)
-
-### Центр настроек: `uv`-движки, GPU-телеметрия, SemVer и Песочница тем
-![Настройки — движки, SemVer-аудитор и Песочница тем](docs/screenshots/04_settings.png)
-
-### Mobile Companion Mode (`≤ 720px` или `/?mode=mobile`)
-<p align="center">
-  <img src="docs/screenshots/05_mobile_companion.png" alt="KAW Mobile Companion Mode" width="320" />
-</p>
+- **Native Desktop Shell & System Tray:** Standalone Windows WebView2 window (`KAW_Studio.vbs`) with zero console windows, optional system tray icon (`Settings → Desktop Shell`), and Attach Mode for background Headless Core.
+- **Sample-Accurate A/B/R Player:** Instant glitch-free switching between Source (`A`), Render (`B`), and Reference (`R`) with **ITU-R BS.1770 Loudness Match**, Audit Filters (`SUB`, `MID`, `HIGH`, `MONO`), `DIM -18 dB`, 60 FPS 6-Band RTA, Goniometer, Phase Correlation, smooth sample-level zoom, `Alt+Drag` panning, and pause-mode keyboard navigation (`←/→`, `Shift+←/→`, `Ctrl+↑/↓`).
+- **Audio X-Ray & Reports:** Automated Integrated/Short-Term LUFS, 4x True Peak (dBTP), Crest Factor, Phase Correlation, 6-band spectral energy, BPM + beat times, Krumhansl-Schmuckler Key detection, high-res spectrogram, and `.HTML` / `.MD` / `.JSON` reports with full edit history.
+- **7-Stage Mastering Rack + Native 64-Bit VST3 Host:** Subtractive EQ, M/S & Bass Mono, 3-band Linkwitz-Riley Multiband, Analog Saturator & Glue, Reference Spectral Match (`Slot R`), **Stage 6.5 VST3 Plugin Inserts** (with native **`🎛 UI`** window & binary `raw_state` persistence), and 2-pass Target LUFS + 4x True Peak Limiter + TPDF Dither. Supports **Region-Based In-Place Mastering** (`APPLY TO SELECTION`) with raised-cosine crossfades.
+- **Karaoke Subtitles & Beat Grid:** `.SRT` / `.LRC` / `.VTT` sync (`BIND SELECTION → LINE`, `F8/F9` tap-to-sync), OpenType `GPOS mark` fonts for stress marks/diacritics, 100-step layout-independent Undo/Redo, vertical docking (`LEFT`/`RIGHT`), plus interactive Beat Grid & section markers.
+- **Chronological Library & Project Explorer:** Strict per-track project trees (`Original → X-Ray → Lyrics → Render → Report`), collapsible summary cards (`versions`, `reports`, `Lyrics`, `✈ TG`), sorting & filters, tag editor with metadata embedding on export (`WAV 24/16`, `FLAC`, `MP3 320k`), and keyboard-driven `Project Explorer [F2]`.
+- **Optional GPU Stems & MIDI (1-Click Install):** Isolated `uv` CUDA engines for **Demucs v4** (4 stems, 4 GB VRAM safe), **BS-Roformer** (vocal/instrumental), and **Basic Pitch** (Audio-to-MIDI Piano Roll + `.MID` export).
+- **LAN Mobile Companion & Detachable Telegram Bot:** Touch-friendly mobile UI (`<= 720px` or `/?mode=mobile`) secured by 6-digit PIN + strict Local-Only Guard; standalone Telegram bot (`start_kaw_bot.bat`) with `/recent`, `/lan`, `/status`, `/pair`, customizable mastering preset menu, and metadata preservation.
+- **4 Built-in Themes & Localization:** `Factory Laser`, `Obsidian Broadcast`, `Vintage Phosphor CRT`, and light **`Studio Daylight`**, `1 COL / 2 COL` widescreen cockpit, dynamic **`PANEL HELP`** with dwell-timed hover balloons, and instant **`EN / UA / RU`** UI switching.
 
 ---
 
-## Архитектура в одном взгляде
+## Interface Gallery
+
+| Studio `2 COL` Cockpit & Mastering Rack | Collapsible Project Library |
+| :---: | :---: |
+| ![Studio 2 COL](docs/screenshots/02_studio_mastering_vst3.png) | ![Library](docs/screenshots/03_library.png) |
+
+| Settings & Engine Control Center | Mobile Companion Mode (LAN) |
+| :---: | :---: |
+| ![Settings](docs/screenshots/04_settings.png) | ![Mobile](docs/screenshots/05_mobile_companion.png) |
+
+---
+
+## Quick Start (Windows 10/11 x64)
+
+### Option A — Portable Edition *(Zero Setup)*
+1. Download **`KAW-0.1.0-beta-Portable-win64.zip`** from [GitHub Releases](https://github.com/kaanubis/KAW/releases).
+2. Extract to any folder (e.g., `D:\Audio\KAW`).
+3. Double-click **`KAW_Studio.vbs`** (or `start_kaw.bat`).
+   - Includes standalone Python 3.12, static LGPL FFmpeg, `uv`, X-Ray, Mastering Rack, Telegram Bot, and free VST3 plugins (*Dragonfly Reverb* + *Airwindows Consolidated*).
+   - Optional GPU Stems/MIDI engines can be installed in 1 click under **Settings → Engines**.
+
+### Option B — Minimal Online Installer
+1. Download **`KAW-0.1.0-beta-Online-Setup.zip`** (or clone this repository).
+2. Run **`install_kaw.bat`**, choose installation & export folders and desired modules.
+3. Launch via the Desktop shortcut **KAW Studio** or `KAW_Studio.vbs`.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    UI["Нативное окно (WebView2)<br/>Mobile Companion · Telegram Bot"] <-->|REST · HTTP Range · WS| CORE["KAW Core (FastAPI + Uvicorn :8765)"]
-    CORE <--> DB[("SQLite WAL<br/>catalog.db")]
-    CORE <--> CAS["CAS Storage<br/>media_pool/ · renders/ · .cache/"]
-    CORE --> WM["WorkerManager<br/>CPU Sem(2) · GPU Sem(1)"]
-    WM --> W["Изолированные uv-воркеры<br/>w_xray · w_master (+VST3) · w_stems · w_midi"]
+  UI["Native WebView2 UI / Mobile LAN"] <--> API["FastAPI Core (127.0.0.1:8765)"]
+  TG["Telegram Bot (aiogram 3)"] <--> API
+  API --> DB["SQLite WAL (catalog.db) + CAS media_pool/"]
+  API --> WM["WorkerManager (CPU=2, GPU=1 Semaphores)"]
+  WM --> W1["w_xray.py (Librosa / pyloudnorm)"]
+  WM --> W2["w_master.py (Pedalboard + VST3 Host)"]
+  WM --> W3["w_stems.py (Demucs / BS-Roformer CUDA)"]
+  WM --> W4["w_midi.py (Basic Pitch)"]
 ```
 
----
+## Main Hotkeys
 
-## Установка и быстрый старт
-
-### Вариант 1: Онлайн-установщик (`install_kaw.bat`)
-1. Запустите **`install_kaw.bat`** — скрипт автоматически:
-   - скачает `uv` и статический **FFmpeg/FFprobe (BtbN Static LGPL)** в `./bin/`;
-   - создаст изолированное ядро `env_core` (Python 3.12);
-   - по выбору установит движки **X-Ray**, **Mastering Rack**, **Telegram Bot** и бесплатный пакет VST3 (**Dragonfly Reverb + Airwindows Consolidated**);
-   - создаст чистый `kaw_config.json` и ярлык **`KAW Studio`** на Рабочем столе.
-2. Запускайте приложение через ярлык **`KAW Studio`**, **`KAW_Studio.vbs`** (полностью без мигания консоли) или **`start_kaw.bat`**.
-
-### Вариант 2: Фоновый режим с Telegram-ботом
-- Запустите **`start_kaw_bot.bat`** — поднимется тихий **Headless Core + Telegram-бот** без окна интерфейса.
-- В любой момент откройте **`KAW_Studio.vbs`** — окно автоматически подключится к работающему ядру (**Attach mode**).
-
-### Системные требования
-- **ОС:** Windows 10 / 11 (x64) с Microsoft Edge WebView2 Runtime (предустановлен в Windows 10/11).
-- **GPU (опционально, для Stems):** NVIDIA CUDA (оптимизировано под **RTX 3050 Ti 4 ГБ VRAM**).
-
----
-
-## Основные горячие клавиши
-
-| Клавиша | Действие |
+| Shortcut | Action |
 | :--- | :--- |
-| **`Space`** | Play / Pause |
-| **`Tab`** | Мгновенное переключение **Слот A ↔ Слот B** |
-| **`L` / `M` / `D`** | Loop выделения / **MONO**-проверка / **DIM** (-18 дБ) |
-| **`F2`** или **`Ctrl+B`** | Открыть / скрыть **Project Explorer** |
-| **`F8` / `F9`** | Караоке **Tap-to-Sync** (начало / конец строки + переход к следующей) |
-| **`Shift + Drag` / `Колесо` / `Alt + Drag`** | Выделение фрагмента / бесступенчатый зум / панорамирование вейвформы |
-| **`←` / `→` / `Ctrl+↓` / `Ctrl+↑`** | Точная навигация по вейвформу в режиме паузы |
+| `Space` | Play / Pause |
+| `Tab` | Instant A ↔ B switch |
+| `L` / `M` / `D` | Loop / Mono Check / DIM -18 dB |
+| `Shift + Drag` | Select Loop / Region on waveform |
+| `Alt + Drag` / `Shift + Wheel` | Pan zoomed waveform horizontally |
+| `←` / `→` *(paused, waveform focused)* | Step playhead by 1 grid section (or beat) |
+| `Shift + ←` / `→` *(paused)* | Grow/shrink selection by section |
+| `Ctrl + ↓` / `Ctrl + ↑` *(zoomed, paused)* | Center waveform on playhead / Jump playhead to center |
+| `F2` / `Ctrl + B` | Toggle Project Explorer |
+| `F8` / `F9` | Tap-to-Sync Lyrics Start / End |
 
 ---
 
-## Структура директорий
+## Documentation
+- [User Guide (RU)](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [API Reference](docs/API_REFERENCE.md) · [Roadmap & Changelog](docs/FEATURES_AND_ROADMAP.md)
+- Localized READMEs: [Українська](docs/README.uk.md) · [Русский](docs/README.ru.md)
 
-```text
-KAW\
-├── install_kaw.bat          # Онлайн-установщик (uv, FFmpeg LGPL, env_core, движки, VST3, ярлык)
-├── KAW_Studio.vbs           # Безконсольный VBS-лаунчер нативной оболочки
-├── start_kaw.bat            # BAT-лаунчер нативной оболочки
-├── start_kaw_bot.bat        # Автономный запуск Headless Core + Telegram-бота в фоне
-├── core/                    # Ядро FastAPI, менеджеры, kaw_desktop.py, workers/, static/, integrations/
-├── bin/                     # Локальные утилиты (uv.exe, ffmpeg.exe, ffprobe.exe)
-├── env_core/ · engines/     # Изолированные uv-окружения ядра и воркеров
-├── plugins/vst3/            # Портативные VST3-плагины (Dragonfly Reverb, Airwindows Consolidated)
-├── themes/                  # factory_laser.json, obsidian_broadcast.json, vintage_phosphor.json
-├── media_pool/ · renders/   # CAS-хранилище оригиналов и рендеров мастеринга
-├── backups/ · logs/ · .cache/
-├── LICENSE                  # Лицензия собственного кода KAW (MIT License)
-├── THIRD_PARTY_LICENSES.md  # Реестр лицензий сторонних библиотек, движков, CLI и VST3
-└── docs/                    # Техническая документация и скриншоты
-```
-
----
-
-## Навигация по документации
-
-| Документ | Содержание |
-| :--- | :--- |
-| **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** | Практическое руководство: вкладки, горячие клавиши, Project Explorer, Мастер-рэк + VST3, караоке-субтитры, Beat Grid, Stems/MIDI, LAN Mobile Companion, Telegram-бот, контекстная помощь и системный трей. |
-| **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Архитектура «Хаб + Изолированные воркеры (`uv`)», CAS (`SHA-256`) + дерево версий, схема SQLite WAL, очереди CPU/GPU, жизненный цикл процессов и модель безопасности LAN. |
-| **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** | Полный справочник REST и WebSocket эндпоинтов `app.py`, CLI-контракт воркеров (`w_xray`, `w_master`, `w_stems`, `w_midi`), схемы `kaw_config.json` и `engines_manifest.json`. |
-| **[docs/FEATURES_AND_ROADMAP.md](docs/FEATURES_AND_ROADMAP.md)** | Реестр реализованных (`✅`) и запланированных (`🗺️`) возможностей и полный `Changelog`. |
-| **[LICENSE](LICENSE)** | Текст лицензии **MIT License** для собственного исходного кода KAW. |
-| **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)** | Реестр сторонних Open-Source компонентов (SPDX), ссылки на источники и политика совместимости (MIT / LGPL / GPL). |
-
----
-
-## Автор и лицензия
-
-- **Автор:** KaAnubis (`kaanubis@gmail.com`)
-- **Лицензия:** **MIT License** — см. [LICENSE](LICENSE) и [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+## Author & Open-Source License
+- **Author:** KaAnubis (`kaanubis@gmail.com`)
+- **License:** MIT License — see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for all bundled and optional open-source dependencies.

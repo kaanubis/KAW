@@ -160,7 +160,7 @@ $cfgObj = [ordered]@{
     }
     plugins = [ordered]@{ disabled_vst3 = @() }
     desktop = [ordered]@{ tray_enabled = $false; minimize_to_tray_on_close = $true }
-    ui = [ordered]@{ language = "ru" }
+    ui = [ordered]@{ language = "en" }
 }
 $cfgPath = Join-Path $TargetDir "kaw_config.json"
 if (-not (Test-Path $cfgPath)) {
