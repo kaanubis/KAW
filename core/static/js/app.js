@@ -1863,11 +1863,16 @@ async function init() {
     btn.className = "menu-active warn-active";
     audio.stop();
     let oldBootId = null;
+    let newPort = window.location.port || "8765";
     try {
       const res = await fetch("/api/system/restart", { method: "POST", cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       oldBootId = data.old_boot_id || null;
+      if (data.new_port) newPort = String(data.new_port);
     } catch (_) {}
+
+    const targetOrigin = `${window.location.protocol}//${window.location.hostname}:${newPort}`;
+    const portChanged = String(window.location.port || "8765") !== newPort;
 
     // Clear browser Cache Storage if present
     if ("caches" in window) {
@@ -1875,6 +1880,14 @@ async function init() {
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
       } catch (_) {}
+    }
+
+    // If port changed, wait briefly for new server to bind and redirect directly to the new origin
+    if (portChanged) {
+      setTimeout(() => {
+        window.location.replace(`${targetOrigin}/?_r=${Date.now()}`);
+      }, 1800);
+      return;
     }
 
     // Poll until new server instance (different boot_id) is up, then hard-reload with cache-buster

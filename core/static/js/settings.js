@@ -67,10 +67,15 @@ export class SettingsController {
     const res = await fetch("/api/network/info");
     if (!res.ok) return;
     const info = await res.json();
+    const port = Number(info.port) || 8765;
     const chk = document.getElementById("cfgLanEnabled");
     if (chk) chk.checked = Boolean(info.lan_enabled);
+    const portEl = document.getElementById("cfgNetPort");
+    if (portEl) portEl.value = String(port);
+    const bindPrev = document.getElementById("cfgLanBindPreview");
+    if (bindPrev) bindPrev.textContent = `0.0.0.0:${port}`;
     const urlEl = document.getElementById("cfgLanUrl");
-    if (urlEl) urlEl.textContent = info.lan_url || "http://127.0.0.1:8765";
+    if (urlEl) urlEl.textContent = info.lan_url || `http://127.0.0.1:${port}`;
     const pinEl = document.getElementById("cfgLanPin");
     if (pinEl) pinEl.textContent = info.pin || "••••••";
   }
@@ -104,6 +109,7 @@ export class SettingsController {
       },
       network: {
         lan_enabled: Boolean(document.getElementById("cfgLanEnabled")?.checked),
+        port: Math.min(65535, Math.max(1024, parseInt(document.getElementById("cfgNetPort")?.value || "8765", 10) || 8765)),
       },
       modules: {
         telegram_bot: {
@@ -274,8 +280,21 @@ export class SettingsController {
     document.getElementById("cfgTgEnabled").addEventListener("change", () => this.saveConfig());
     document.getElementById("cfgLanEnabled")?.addEventListener("change", async () => {
       await this.saveConfig();
+      await this.loadNetworkInfo();
       const note = document.getElementById("cfgLanRestartHint");
-      if (note) note.textContent = "Нажмите ↻ (Restart) в шапке для применения режима LAN.";
+      if (note) note.textContent = "Нажмите ↻ (Restart) в шапке для применения сетевых настроек.";
+    });
+    document.getElementById("btnApplyPort")?.addEventListener("click", async () => {
+      const inp = document.getElementById("cfgNetPort");
+      const val = parseInt(inp?.value || "8765", 10);
+      if (!Number.isFinite(val) || val < 1024 || val > 65535) {
+        alert("Укажите порт в диапазоне 1024–65535.");
+        return;
+      }
+      await this.saveConfig();
+      await this.loadNetworkInfo();
+      const note = document.getElementById("cfgLanRestartHint");
+      if (note) note.textContent = `Порт ${val} сохранён. Нажмите ↻ (Restart) в шапке для перехода на новый порт.`;
     });
     document.getElementById("btnRegenPin")?.addEventListener("click", async () => {
       const res = await fetch("/api/network/regenerate-pin", { method: "POST" });

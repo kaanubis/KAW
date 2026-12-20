@@ -139,8 +139,9 @@ class BotManager:
         env = os.environ.copy()
         env["PYTHONUTF8"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
+        port = config_manager.get_server_port()
         env["TELEGRAM_BOT_TOKEN"] = token
-        env["KAW_API_URL"] = "http://127.0.0.1:8765"
+        env["KAW_API_URL"] = f"http://127.0.0.1:{port}"
         env["KAW_INTERNAL_TOKEN"] = self.internal_token
 
         # Kill any stale orphan bot process tree from a previous crash/restart

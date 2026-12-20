@@ -42,22 +42,35 @@ API_BASE = "http://127.0.0.1:8765"
 
 
 def load_desktop_cfg() -> dict[str, Any]:
+    port = 8765
     try:
         if CONFIG_PATH.exists():
             data = json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig"))
+            net = data.get("network") or {}
+            try:
+                p = int(net.get("port", 8765))
+                if 1024 <= p <= 65535:
+                    port = p
+            except (TypeError, ValueError):
+                port = 8765
             return {
-                "lan_enabled": bool((data.get("network") or {}).get("lan_enabled", False)),
+                "lan_enabled": bool(net.get("lan_enabled", False)),
+                "port": port,
                 "tray_enabled": bool((data.get("desktop") or {}).get("tray_enabled", False)),
                 "minimize_to_tray_on_close": (data.get("desktop") or {}).get("minimize_to_tray_on_close", True) is not False,
             }
     except Exception:
         pass
-    return {"lan_enabled": False, "tray_enabled": False, "minimize_to_tray_on_close": True}
+    return {"lan_enabled": False, "port": port, "tray_enabled": False, "minimize_to_tray_on_close": True}
+
+
+def get_api_base() -> str:
+    return f"http://127.0.0.1:{load_desktop_cfg()['port']}"
 
 
 def is_server_alive(timeout: float = 0.6) -> bool:
     try:
-        with urllib.request.urlopen(f"{API_BASE}/api/system/health", timeout=timeout) as r:
+        with urllib.request.urlopen(f"{get_api_base()}/api/system/health", timeout=timeout) as r:
             return r.status == 200
     except Exception:
         return False
@@ -65,7 +78,7 @@ def is_server_alive(timeout: float = 0.6) -> bool:
 
 def is_bot_running() -> bool:
     try:
-        with urllib.request.urlopen(f"{API_BASE}/api/bot/status", timeout=0.8) as r:
+        with urllib.request.urlopen(f"{get_api_base()}/api/bot/status", timeout=0.8) as r:
             if r.status == 200:
                 return bool(json.loads(r.read().decode("utf-8")).get("running"))
     except Exception:
@@ -106,6 +119,7 @@ class KawDesktopApp:
 
         cfg = load_desktop_cfg()
         bind_host = "0.0.0.0" if cfg["lan_enabled"] else "127.0.0.1"
+        port = str(cfg["port"])
         py_exe = venv_python(BASE_DIR / "env_core", windowless=True)
         if not py_exe.exists():
             py_exe = Path(sys.executable)
@@ -118,7 +132,7 @@ class KawDesktopApp:
             env["PATH"] = str(bin_dir) + os.pathsep + env.get("PATH", "")
 
         self.server_proc = subprocess.Popen(
-            [str(py_exe), "-m", "uvicorn", "app:app", "--app-dir", str(CORE_DIR), "--host", bind_host, "--port", "8765"],
+            [str(py_exe), "-m", "uvicorn", "app:app", "--app-dir", str(CORE_DIR), "--host", bind_host, "--port", port],
             cwd=str(BASE_DIR),
             env=env,
             stdout=subprocess.DEVNULL,
@@ -148,7 +162,7 @@ class KawDesktopApp:
         def on_reload(icon: Any, item: Any) -> None:
             if self.window:
                 try:
-                    self.window.load_url(f"{API_BASE}/?_r={int(time.time())}")
+                    self.window.load_url(f"{get_api_base()}/?_r={int(time.time())}")
                 except Exception:
                     pass
 
@@ -213,7 +227,7 @@ class KawDesktopApp:
                 return
             try:
                 req = urllib.request.Request(
-                    f"{API_BASE}/api/system/shutdown?keep_bot=false",
+                    f"{get_api_base()}/api/system/shutdown?keep_bot=false",
                     method="POST",
                 )
                 urllib.request.urlopen(req, timeout=1.5)
@@ -222,10 +236,11 @@ class KawDesktopApp:
                     self.server_proc.terminate()
 
     def _run_browser_fallback(self) -> None:
-        print(f"[KAW] Native WebView unavailable — running in browser mode at {API_BASE}")
+        api_url = get_api_base()
+        print(f"[KAW] Native WebView unavailable — running in browser mode at {api_url}")
         if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or IS_WINDOWS:
             try:
-                webbrowser.open(API_BASE)
+                webbrowser.open(api_url)
             except Exception:
                 pass
         if not self.owns_server:
@@ -251,7 +266,7 @@ class KawDesktopApp:
 
         self.window = webview.create_window(
             title="KaAnubis Audio Workbench (KAW)",
-            url=API_BASE,
+            url=get_api_base(),
             width=1420,
             height=900,
             min_size=(880, 600),

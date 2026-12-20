@@ -4,7 +4,7 @@ set -euo pipefail
 # KaAnubis Audio Workbench (KAW) — Linux Studio Launcher
 # Usage:
 #   ./start_kaw.sh            (Desktop WebView2/GTK or auto-fallback to browser)
-#   ./start_kaw.sh --headless (Start FastAPI Core only on port 8765, no GUI)
+#   ./start_kaw.sh --headless (Start FastAPI Core only on configured port, no GUI)
 
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PATH="$BASE_DIR/bin:$HOME/.local/bin:$PATH"
@@ -26,8 +26,9 @@ cd "$BASE_DIR"
 
 if [[ "${1:-}" == "--headless" ]]; then
   BIND_HOST="$("$CORE_PY" -c 'import json, pathlib; p=pathlib.Path("kaw_config.json"); d=json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}; print("0.0.0.0" if (d.get("network") or {}).get("lan_enabled") else "127.0.0.1")')"
-  echo "[KAW] Starting Headless Core on http://${BIND_HOST}:8765 ..."
-  exec "$CORE_PY" -m uvicorn app:app --app-dir "$BASE_DIR/core" --host "$BIND_HOST" --port 8765
+  KAW_PORT="$("$CORE_PY" -c 'import json, pathlib; p=pathlib.Path("kaw_config.json"); d=json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}; v=int((d.get("network") or {}).get("port", 8765)); print(v if 1024<=v<=65535 else 8765)')"
+  echo "[KAW] Starting Headless Core on http://${BIND_HOST}:${KAW_PORT} ..."
+  exec "$CORE_PY" -m uvicorn app:app --app-dir "$BASE_DIR/core" --host "$BIND_HOST" --port "$KAW_PORT"
 else
   exec "$CORE_PY" "$BASE_DIR/core/kaw_desktop.py"
 fi

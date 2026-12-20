@@ -713,22 +713,24 @@ async def system_restart() -> dict[str, str]:
     await bot_manager.stop()
     py_exe = venv_python(BASE_DIR / "env_core", windowless=True)
     cur_pid = os.getpid()
-    lan_enabled = bool(config_manager.load_config().get("network", {}).get("lan_enabled", False))
+    cfg = config_manager.load_config()
+    lan_enabled = bool(cfg.get("network", {}).get("lan_enabled", False))
+    port = config_manager.get_server_port(cfg)
     bind_host = "0.0.0.0" if lan_enabled else "127.0.0.1"
-    log.info("System restart requested (pid=%s, host=%s, exe=%s)", cur_pid, bind_host, py_exe.name)
+    log.info("System restart requested (pid=%s, host=%s, port=%s, exe=%s)", cur_pid, bind_host, port, py_exe.name)
     helper_code = (
         "import os, subprocess, sys, time; "
         "time.sleep(0.9); "
         "kw = {'creationflags': 0x08000000} if os.name == 'nt' else {'start_new_session': True}; "
         "subprocess.Popen([sys.argv[1], '-m', 'uvicorn', 'app:app', '--app-dir', sys.argv[2], "
-        "'--host', sys.argv[3], '--port', '8765', '--log-level', 'warning'], "
+        "'--host', sys.argv[3], '--port', sys.argv[5], '--log-level', 'warning'], "
         "cwd=sys.argv[4], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)"
     )
 
     async def _do_restart() -> None:
         await asyncio.sleep(0.25)
         subprocess.Popen(
-            [str(py_exe), "-c", helper_code, str(py_exe), str(CORE_DIR), bind_host, str(BASE_DIR)],
+            [str(py_exe), "-c", helper_code, str(py_exe), str(CORE_DIR), bind_host, str(BASE_DIR), str(port)],
             cwd=str(BASE_DIR),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -738,7 +740,7 @@ async def system_restart() -> dict[str, str]:
         os._exit(0)
 
     asyncio.create_task(_do_restart())
-    return {"status": "restarting", "old_boot_id": SERVER_BOOT_ID, "pid": str(cur_pid)}
+    return {"status": "restarting", "old_boot_id": SERVER_BOOT_ID, "pid": str(cur_pid), "new_port": str(port)}
 
 
 class ClientLogRequest(BaseModel):
@@ -1968,11 +1970,13 @@ async def get_network_info(request: Request) -> dict[str, Any]:
     net = cfg.get("network", {})
     is_local = _is_local_request(request)
     lan_ip = await asyncio.to_thread(config_manager.get_lan_ip)
+    port = config_manager.get_server_port(cfg)
     return {
         "is_local": is_local,
         "lan_enabled": bool(net.get("lan_enabled", False)),
+        "port": port,
         "lan_ip": lan_ip,
-        "lan_url": f"http://{lan_ip}:8765",
+        "lan_url": f"http://{lan_ip}:{port}",
         "pin": net.get("pin", "") if is_local else None,
     }
 

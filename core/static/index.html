@@ -785,9 +785,16 @@
             <div class="side-card-body">
               <label style="display:flex;align-items:center;gap:6px;font-size:11px;">
                 <input id="cfgLanEnabled" type="checkbox" />
-                Включить доступ по локальной сети (<code>0.0.0.0:8765</code>)
+                Включить доступ по локальной сети (<code id="cfgLanBindPreview">0.0.0.0:8765</code>)
               </label>
               <table class="meta-kv-table">
+                <tr>
+                  <td>Порт сервера (Web UI &amp; API)</td>
+                  <td style="display:flex;align-items:center;gap:6px;">
+                    <input id="cfgNetPort" class="kaw-input" type="number" min="1024" max="65535" value="8765" style="width:92px;" title="TCP порт для Web UI и внутреннего API (1024–65535, по умолчанию 8765)" />
+                    <button id="btnApplyPort" class="mini-btn">СОХРАНИТЬ ПОРТ</button>
+                  </td>
+                </tr>
                 <tr><td>LAN URL</td><td><code id="cfgLanUrl">--</code></td></tr>
                 <tr>
                   <td>LAN PIN (6 цифр)</td>

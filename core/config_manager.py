@@ -44,6 +44,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
     "network": {
         "lan_enabled": False,
+        "port": 8765,
         "pin": "",
     },
     "modules": {
@@ -123,6 +124,19 @@ def load_config() -> dict[str, Any]:
     return data
 
 
+def get_server_port(cfg: dict[str, Any] | None = None) -> int:
+    """Return validated TCP port for KAW web UI & internal API (1024..65535, default 8765)."""
+    data = cfg if cfg is not None else load_config()
+    raw = (data.get("network") or {}).get("port", 8765)
+    try:
+        p = int(raw)
+        if 1024 <= p <= 65535:
+            return p
+    except (TypeError, ValueError):
+        pass
+    return 8765
+
+
 def save_config(cfg: dict[str, Any], merge: bool = True) -> dict[str, Any]:
     if merge and CONFIG_PATH.exists():
         try:
@@ -130,6 +144,8 @@ def save_config(cfg: dict[str, Any], merge: bool = True) -> dict[str, Any]:
             cfg = _deep_merge(existing, cfg)
         except Exception:
             pass
+    if isinstance(cfg.get("network"), dict):
+        cfg["network"]["port"] = get_server_port(cfg)
     for p in cfg.get("paths", {}).values():
         if p:
             resolve_dir(str(p)).mkdir(parents=True, exist_ok=True)

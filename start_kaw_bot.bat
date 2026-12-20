@@ -17,22 +17,25 @@ if not exist "%PY_EXE%" (
     exit /b 1
 )
 
-echo [KAW BOT] Starting Headless KAW Core + Telegram Bot...
-"%PY_EXE%" -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/system/health', timeout=1)" >nul 2>&1
-if %ERRORLEVEL%==0 (
-    echo [KAW BOT] Core already running on port 8765. Starting Bot via API...
-    goto START_BOT
-)
-
 for /f "usebackq delims=" %%H in (`"%PY_EXE%" -c "import json, pathlib; p=pathlib.Path('kaw_config.json'); d=json.loads(p.read_text('utf-8-sig')) if p.exists() else {}; print('0.0.0.0' if d.get('network',{}).get('lan_enabled') else '127.0.0.1')"`) do set "BIND_HOST=%%H"
 if not defined BIND_HOST set "BIND_HOST=127.0.0.1"
 
-start "KAW_Headless_Core" /min "%PY_EXE%" -m uvicorn app:app --app-dir "%~dp0core" --host %BIND_HOST% --port 8765 --log-level warning
+for /f "usebackq delims=" %%P in (`"%PY_EXE%" -c "import json, pathlib; p=pathlib.Path('kaw_config.json'); d=json.loads(p.read_text('utf-8-sig')) if p.exists() else {}; v=int(d.get('network',{}).get('port', 8765)); print(v if 1024<=v<=65535 else 8765)"`) do set "KAW_PORT=%%P"
+if not defined KAW_PORT set "KAW_PORT=8765"
+
+echo [KAW BOT] Starting Headless KAW Core + Telegram Bot (port %KAW_PORT%)...
+"%PY_EXE%" -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:%KAW_PORT%/api/system/health', timeout=1)" >nul 2>&1
+if %ERRORLEVEL%==0 (
+    echo [KAW BOT] Core already running on port %KAW_PORT%. Starting Bot via API...
+    goto START_BOT
+)
+
+start "KAW_Headless_Core" /min "%PY_EXE%" -m uvicorn app:app --app-dir "%~dp0core" --host %BIND_HOST% --port %KAW_PORT% --log-level warning
 ping -n 4 127.0.0.1 >nul
 
 :START_BOT
-"%PY_EXE%" -c "import urllib.request; req=urllib.request.Request('http://127.0.0.1:8765/api/bot/start', method='POST'); print(urllib.request.urlopen(req, timeout=10).read().decode('utf-8'))"
-echo [KAW BOT] Headless Core + Telegram Bot are running in background.
+"%PY_EXE%" -c "import urllib.request; req=urllib.request.Request('http://127.0.0.1:%KAW_PORT%/api/bot/start', method='POST'); print(urllib.request.urlopen(req, timeout=10).read().decode('utf-8'))"
+echo [KAW BOT] Headless Core + Telegram Bot are running in background on port %KAW_PORT%.
 echo [KAW BOT] Launch KAW_Studio.vbs anytime to attach the desktop UI.
 timeout /t 4 >nul
 endlocal

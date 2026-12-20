@@ -21,29 +21,30 @@ fi
 cd "$BASE_DIR"
 
 BIND_HOST="$("$CORE_PY" -c 'import json, pathlib; p=pathlib.Path("kaw_config.json"); d=json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}; print("0.0.0.0" if (d.get("network") or {}).get("lan_enabled") else "127.0.0.1")')"
+KAW_PORT="$("$CORE_PY" -c 'import json, pathlib; p=pathlib.Path("kaw_config.json"); d=json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}; v=int((d.get("network") or {}).get("port", 8765)); print(v if 1024<=v<=65535 else 8765)')"
 
-echo "[KAW] Starting Headless Core on http://${BIND_HOST}:8765 ..."
-"$CORE_PY" -m uvicorn app:app --app-dir "$BASE_DIR/core" --host "$BIND_HOST" --port 8765 --log-level warning &
+echo "[KAW] Starting Headless Core on http://${BIND_HOST}:${KAW_PORT} ..."
+"$CORE_PY" -m uvicorn app:app --app-dir "$BASE_DIR/core" --host "$BIND_HOST" --port "$KAW_PORT" --log-level warning &
 SERVER_PID=$!
 
 cleanup() {
   echo "[KAW] Stopping Core + Bot..."
-  curl -fsS -X POST "http://127.0.0.1:8765/api/system/shutdown?keep_bot=false" >/dev/null 2>&1 || true
+  curl -fsS -X POST "http://127.0.0.1:${KAW_PORT}/api/system/shutdown?keep_bot=false" >/dev/null 2>&1 || true
   kill "$SERVER_PID" 2>/dev/null || true
 }
 trap cleanup INT TERM EXIT
 
 # Wait up to 20s for Core API
 for _ in $(seq 1 40); do
-  if curl -fsS "http://127.0.0.1:8765/api/system/health" >/dev/null 2>&1; then
+  if curl -fsS "http://127.0.0.1:${KAW_PORT}/api/system/health" >/dev/null 2>&1; then
     break
   fi
   sleep 0.5
 done
 
 echo "[KAW] Starting Telegram Bot..."
-curl -fsS -X POST "http://127.0.0.1:8765/api/bot/start" || echo "[WARN] Bot did not start (check .env TELEGRAM_BOT_TOKEN)."
+curl -fsS -X POST "http://127.0.0.1:${KAW_PORT}/api/bot/start" || echo "[WARN] Bot did not start (check .env TELEGRAM_BOT_TOKEN)."
 echo ""
-echo "[KAW] Headless Core + Bot running. Press Ctrl+C to stop."
+echo "[KAW] Headless Core + Bot running on port ${KAW_PORT}. Press Ctrl+C to stop."
 
 wait "$SERVER_PID"
