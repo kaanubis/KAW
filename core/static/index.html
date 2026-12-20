@@ -129,8 +129,11 @@
     <div id="tab-library" class="tab-view">
       <div class="library-strip" style="justify-content:space-between;">
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:10px;">
-          <input id="fileInput" type="file" accept=".wav,.mp3,.flac,.ogg,.m4a,.aac,.aiff,.opus" hidden />
-          <button id="btnImport" class="menu-active" data-i18n="lib.import_btn" title="Импортировать аудиофайл в CAS Media Pool">+ ИМПОРТ АУДИО</button>
+          <input id="fileInput" type="file" multiple accept=".wav,.mp3,.flac,.ogg,.m4a,.aac,.aiff,.opus,.mp4,.mkv,.mov,.webm,.avi,.srt,.vtt,.lrc" hidden />
+          <input id="folderInput" type="file" webkitdirectory multiple hidden />
+          <button id="btnImport" class="menu-active" data-i18n="lib.import_btn" title="Импортировать аудио, видео (извлечение аудио) или субтитры (.srt/.vtt/.lrc)">+ ИМПОРТ</button>
+          <button id="btnImportFolder" class="menu-default" title="Рекурсивный импорт папки с аудио и субтитрами">+ ПАПКА</button>
+          <span id="batchImportStatus" class="inline-metric ok" style="display:none;"></span>
           <span class="inline-metric"><span class="lbl">MEDIA POOL:</span> <span id="lblMediaPoolPath">--</span></span>
           <button id="btnOpenMediaPool" class="mini-btn">ОТКРЫТЬ ПАПКУ</button>
           <span class="inline-metric slot-b"><span class="lbl">RENDERS:</span> <span id="lblRendersPath">--</span></span>

@@ -52,6 +52,8 @@ USER_DEFAULT_THEME_FILE = "user_default.json"
 PROTECTED_THEMES = {FACTORY_THEME_FILE}
 
 ALLOWED_AUDIO_EXTS = {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".aiff", ".opus"}
+ALLOWED_VIDEO_EXTS = {".mp4", ".mkv", ".mov", ".webm", ".avi"}
+TEXT_SUBTITLE_CODECS = {"subrip", "srt", "ass", "ssa", "webvtt", "mov_text"}
 SERVER_BOOT_ID = os.urandom(6).hex()
 log = kaw_logger.get_logger("core")
 log.info("=== KAW Core module loaded (boot_id=%s, pid=%s) ===", SERVER_BOOT_ID, os.getpid())
@@ -317,6 +319,90 @@ def _probe_audio_ffprobe(path: Path) -> dict[str, Any]:
         }
     except Exception:
         return {}
+
+
+def _extract_audio_and_subs_from_video(video_path: Path, out_dir: Path) -> tuple[Path, str, str]:
+    """Safely extract first audio track (and optional text subtitles) from a video container.
+
+    Video stream is completely discarded. Uses zero-reencode stream copy when safe (<=2ch standard codec),
+    otherwise downmixes to 2-channel FLAC so X-Ray/Web Audio stay predictable and lightweight.
+    Returns (extracted_audio_path, audio_ext, extracted_kaw_lyrics).
+    """
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        raise RuntimeError("ffmpeg/ffprobe are required to extract audio from video containers")
+
+    probe_proc = subprocess.run(
+        [ffprobe, "-v", "quiet", "-print_format", "json", "-show_streams", str(video_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=20,
+        **subproc_kwargs(),
+    )
+    if probe_proc.returncode != 0:
+        raise ValueError("Failed to inspect video container via ffprobe")
+
+    streams = json.loads(probe_proc.stdout or "{}").get("streams", [])
+    audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if not audio_stream:
+        raise ValueError("No audio stream found in video container")
+
+    codec = str(audio_stream.get("codec_name") or "").lower()
+    channels = int(audio_stream.get("channels") or 2)
+    copy_map = {
+        "aac": ".m4a",
+        "opus": ".opus",
+        "mp3": ".mp3",
+        "flac": ".flac",
+        "vorbis": ".ogg",
+        "pcm_s16le": ".wav",
+        "pcm_s24le": ".wav",
+    }
+
+    if channels <= 2 and codec in copy_map:
+        out_ext = copy_map[codec]
+        out_audio = out_dir / f"extracted{out_ext}"
+        cmd = [ffmpeg, "-y", "-v", "error", "-i", str(video_path), "-map", "0:a:0", "-vn", "-sn", "-c:a", "copy", str(out_audio)]
+    else:
+        out_ext = ".flac"
+        out_audio = out_dir / "extracted.flac"
+        cmd = [
+            ffmpeg, "-y", "-v", "error", "-i", str(video_path),
+            "-map", "0:a:0", "-vn", "-sn", "-ac", "2", "-c:a", "flac", "-compression_level", "3", str(out_audio),
+        ]
+
+    ext_proc = subprocess.run(cmd, capture_output=True, timeout=180, **subproc_kwargs())
+    if ext_proc.returncode != 0 or not out_audio.exists() or out_audio.stat().st_size == 0:
+        err = ext_proc.stderr.decode("utf-8", errors="replace").strip()[-300:]
+        raise ValueError(f"Audio extraction failed: {err or 'unknown ffmpeg error'}")
+
+    # Optional: extract first text-based subtitle stream (never raster PGS/VobSub)
+    extracted_lyrics = ""
+    text_sub = next(
+        (s for s in streams if s.get("codec_type") == "subtitle" and str(s.get("codec_name") or "").lower() in TEXT_SUBTITLE_CODECS),
+        None,
+    )
+    if text_sub is not None:
+        sub_idx = text_sub.get("index")
+        try:
+            sub_proc = subprocess.run(
+                [ffmpeg, "-v", "error", "-i", str(video_path), "-map", f"0:{sub_idx}", "-f", "srt", "pipe:1"],
+                capture_output=True,
+                timeout=30,
+                **subproc_kwargs(),
+            )
+            if sub_proc.returncode == 0 and sub_proc.stdout:
+                raw_srt = sub_proc.stdout.decode("utf-8", errors="replace")
+                # Strip ASS/SSA inline style tags like {\pos(x,y)} or {\i1}
+                raw_srt = re.sub(r"\{\\[^}]*\}", "", raw_srt)
+                extracted_lyrics = subtitles.import_subtitles_to_kaw(raw_srt, "srt").strip()
+        except Exception:
+            extracted_lyrics = ""
+
+    return out_audio, out_ext, extracted_lyrics
 
 
 def _is_garbled_text(text: str) -> bool:
@@ -680,36 +766,71 @@ async def import_asset(
     file: UploadFile = File(...),
     project_group: str = Form(""),
     source: str = Form("desktop"),
+    auto_xray: bool = Form(True),
 ) -> dict[str, Any]:
     orig_name = Path(file.filename or "untitled.wav").name
     ext = Path(orig_name).suffix.lower()
-    if ext not in ALLOWED_AUDIO_EXTS:
-        raise HTTPException(status_code=400, detail=f"Unsupported audio format: {ext}")
+    src_norm = (source or "desktop").strip().lower()
+    is_video = ext in ALLOWED_VIDEO_EXTS
 
-    hasher = hashlib.sha256()
-    tmp_path = CACHE_DIR / f"_upload_{os.urandom(8).hex()}{ext}"
+    if is_video and src_norm == "telegram":
+        raise HTTPException(status_code=400, detail="Video containers are not supported via Telegram bot")
+    if ext not in ALLOWED_AUDIO_EXTS and not is_video:
+        raise HTTPException(status_code=400, detail=f"Unsupported media format: {ext}")
+
+    tmp_dir = CACHE_DIR / f"_upload_{os.urandom(8).hex()}"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    tmp_path = tmp_dir / f"upload{ext}"
+    extracted_video_lyrics = ""
     size_bytes = 0
     try:
-        with tmp_path.open("wb") as out:
-            while True:
-                chunk = await file.read(1024 * 1024)
-                if not chunk:
-                    break
-                hasher.update(chunk)
-                out.write(chunk)
-                size_bytes += len(chunk)
-        sha256 = hasher.hexdigest()
+        if is_video:
+            with tmp_path.open("wb") as out:
+                while True:
+                    chunk = await file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+            try:
+                audio_tmp, ext, extracted_video_lyrics = await asyncio.to_thread(
+                    _extract_audio_and_subs_from_video, tmp_path, tmp_dir
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            finally:
+                tmp_path.unlink(missing_ok=True)
+
+            hasher = hashlib.sha256()
+            with audio_tmp.open("rb") as af:
+                while True:
+                    chunk = af.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    hasher.update(chunk)
+                    size_bytes += len(chunk)
+            sha256 = hasher.hexdigest()
+            work_audio = audio_tmp
+        else:
+            hasher = hashlib.sha256()
+            with tmp_path.open("wb") as out:
+                while True:
+                    chunk = await file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    hasher.update(chunk)
+                    out.write(chunk)
+                    size_bytes += len(chunk)
+            sha256 = hasher.hexdigest()
+            work_audio = tmp_path
 
         existing = await database.get_asset(sha256)
         if existing:
-            tmp_path.unlink(missing_ok=True)
             return {"asset": existing, "deduplicated": True}
 
         dest_path = MEDIA_POOL_DIR / f"{sha256}{ext}"
-        shutil.move(str(tmp_path), str(dest_path))
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
+        shutil.move(str(work_audio), str(dest_path))
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
     probe = await asyncio.to_thread(_probe_audio_ffprobe, dest_path)
     mutagen_tags = await asyncio.to_thread(_extract_mutagen_tags, dest_path)
@@ -745,9 +866,11 @@ async def import_asset(
         "codec": probe.get("codec", ext.lstrip(".")),
         "bit_depth": probe.get("bit_depth", ""),
         "bit_rate": probe.get("bit_rate", 0),
-        "source": (source or "desktop").strip().lower(),
+        "source": src_norm,
         "tags": merged_tags,
     }
+    if is_video:
+        meta["extracted_from_video"] = True
     if mutagen_tags.get("_has_cover"):
         meta["has_cover"] = True
         if mutagen_tags.get("_cover_mime"):
@@ -755,8 +878,8 @@ async def import_asset(
         if mutagen_tags.get("_cover_size"):
             meta["cover_size_bytes"] = mutagen_tags["_cover_size"]
 
-    # Extract embedded lyrics from USLT / SYLT / ©lyr / LYRICS / TXXX:LYRICS
-    initial_lyrics = str(mutagen_tags.get("_lyrics") or probe_lyrics or "").strip()
+    # Extract embedded lyrics from USLT / SYLT / ©lyr / LYRICS / TXXX:LYRICS or video subtitle stream
+    initial_lyrics = str(extracted_video_lyrics or mutagen_tags.get("_lyrics") or probe_lyrics or "").strip()
     if not initial_lyrics:
         # Only fall back to comment if it actually looks like multi-line lyrics (not Suno/credit metadata)
         cmt = str(merged_tags.get("comment") or "").strip()
@@ -777,12 +900,13 @@ async def import_asset(
         project_group=resolved_group,
     )
     await ws_manager.broadcast("asset_imported", {"sha256": sha256, "display_name": asset["display_name"]})
-    # Auto-trigger X-Ray in background if engine is ready
-    try:
-        await worker_manager.run_xray(sha256)
-    except Exception:
-        pass
-    return {"asset": asset, "deduplicated": False}
+    # Auto-trigger X-Ray in background if engine is ready and auto_xray is enabled
+    if auto_xray:
+        try:
+            await worker_manager.run_xray(sha256)
+        except Exception:
+            pass
+    return {"asset": asset, "deduplicated": False, "extracted_from_video": is_video, "has_subtitles": bool(initial_lyrics)}
 
 
 @app.get("/api/assets")

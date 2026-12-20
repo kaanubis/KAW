@@ -609,21 +609,174 @@ async function assignSlot(slot, sha256) {
   }
 }
 
-async function importFile(file) {
-  const form = new FormData();
-  form.append("file", file);
-  const res = await fetch("/api/assets/import", { method: "POST", body: form });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Import error" }));
-    alert(`Ошибка импорта: ${err.detail}`);
+const IMPORT_MEDIA_EXTS = new Set([".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".aiff", ".opus", ".mp4", ".mkv", ".mov", ".webm", ".avi"]);
+const IMPORT_SUB_EXTS = new Set([".srt", ".vtt", ".lrc"]);
+
+function getFileExtLower(name) {
+  const idx = (name || "").lastIndexOf(".");
+  return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+}
+
+function getFileStemLower(name) {
+  const base = (name || "").split(/[\\/]/).pop() || "";
+  const idx = base.lastIndexOf(".");
+  return (idx > 0 ? base.slice(0, idx) : base).trim().toLowerCase();
+}
+
+function setBatchStatus(text, isWarn = false, autoHideMs = 0) {
+  const el = document.getElementById("batchImportStatus");
+  if (!el) return;
+  if (!text) {
+    el.style.display = "none";
+    el.textContent = "";
     return;
   }
-  const data = await res.json();
+  el.style.display = "inline-flex";
+  el.className = isWarn ? "inline-metric warn" : "inline-metric ok";
+  el.textContent = text;
+  if (autoHideMs > 0) {
+    const snap = text;
+    setTimeout(() => {
+      if (el.textContent === snap) el.style.display = "none";
+    }, autoHideMs);
+  }
+}
+
+async function collectFilesFromDataTransfer(dt) {
+  const items = Array.from(dt?.items || []);
+  const entries = items
+    .map((it) => (typeof it.webkitGetAsEntry === "function" ? it.webkitGetAsEntry() : null))
+    .filter(Boolean);
+  if (!entries.length) {
+    return Array.from(dt?.files || []);
+  }
+  const out = [];
+  const walk = async (entry) => {
+    if (entry.isFile) {
+      await new Promise((resolve) => {
+        entry.file((f) => { out.push(f); resolve(); }, () => resolve());
+      });
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      await new Promise((resolve) => {
+        const readBatch = () => {
+          reader.readEntries(async (batch) => {
+            if (!batch || !batch.length) return resolve();
+            for (const child of batch) await walk(child);
+            readBatch();
+          }, () => resolve());
+        };
+        readBatch();
+      });
+    }
+  };
+  for (const ent of entries) await walk(ent);
+  return out;
+}
+
+async function importBatch(rawFiles) {
+  const list = Array.from(rawFiles || []);
+  if (!list.length) return;
+
+  const mediaFiles = [];
+  const subFiles = [];
+  let skipped = 0;
+
+  for (const f of list) {
+    const ext = getFileExtLower(f.name);
+    if (IMPORT_MEDIA_EXTS.has(ext)) mediaFiles.push(f);
+    else if (IMPORT_SUB_EXTS.has(ext)) subFiles.push(f);
+    else skipped++;
+  }
+
+  if (!mediaFiles.length && !subFiles.length) {
+    setBatchStatus(`SKIPPED: ${skipped} unsupported`, true, 5000);
+    return;
+  }
+
+  const isMulti = mediaFiles.length > 1;
+  let imported = 0;
+  let duplicates = 0;
+  let failed = 0;
+  let subsBound = 0;
+  let lastAsset = null;
+  const importedByStem = new Map();
+
+  for (let i = 0; i < mediaFiles.length; i++) {
+    const file = mediaFiles[i];
+    setBatchStatus(`IMPORTING ${i + 1} / ${mediaFiles.length}: ${file.name}`);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("auto_xray", isMulti ? "false" : "true");
+      const res = await fetch("/api/assets/import", { method: "POST", body: form });
+      if (!res.ok) {
+        failed++;
+        if (!isMulti) {
+          const err = await res.json().catch(() => ({ detail: "Import error" }));
+          alert(`Ошибка импорта: ${err.detail}`);
+        }
+        continue;
+      }
+      const data = await res.json();
+      if (data.deduplicated) duplicates++;
+      else imported++;
+      if (data.asset) {
+        lastAsset = data.asset;
+        importedByStem.set(getFileStemLower(file.name), data.asset.sha256);
+        importedByStem.set((data.asset.display_name || "").trim().toLowerCase(), data.asset.sha256);
+      }
+    } catch {
+      failed++;
+    }
+  }
+
+  // Pass 2: bind matching .srt / .vtt / .lrc files to newly imported or existing assets by stem
+  if (subFiles.length) {
+    for (const a of assets) {
+      const st = (a.display_name || "").trim().toLowerCase();
+      if (st && !importedByStem.has(st)) importedByStem.set(st, a.sha256);
+    }
+    for (const sf of subFiles) {
+      const stem = getFileStemLower(sf.name);
+      const targetSha = importedByStem.get(stem) || (subFiles.length === 1 && !mediaFiles.length ? (selectedAssetSha || audio.slots.A.sha256) : null);
+      if (!targetSha) {
+        skipped++;
+        continue;
+      }
+      try {
+        const form = new FormData();
+        form.append("file", sf);
+        const res = await fetch(`/api/assets/${encodeURIComponent(targetSha)}/subtitles/import`, { method: "POST", body: form });
+        if (res.ok) subsBound++;
+        else failed++;
+      } catch {
+        failed++;
+      }
+    }
+  }
+
   await refreshAssets();
-  // Always load newly imported root track into Slot A (never mix into Slot B of another track)
-  document.getElementById("selectSlotA").value = data.asset.sha256;
-  await assignSlot("A", data.asset.sha256);
-  await selectAssetMetadata(data.asset.sha256);
+  if (lastAsset) {
+    const selA = document.getElementById("selectSlotA");
+    if (selA) selA.value = lastAsset.sha256;
+    await assignSlot("A", lastAsset.sha256);
+    await selectAssetMetadata(lastAsset.sha256);
+  } else if (subsBound > 0 && selectedAssetSha) {
+    await selectAssetMetadata(selectedAssetSha);
+  }
+
+  const parts = [];
+  if (imported) parts.push(`OK: ${imported}`);
+  if (duplicates) parts.push(`DUP: ${duplicates}`);
+  if (subsBound) parts.push(`SUBS: ${subsBound}`);
+  if (skipped) parts.push(`SKIP: ${skipped}`);
+  if (failed) parts.push(`ERR: ${failed}`);
+  setBatchStatus(parts.join(" · ") || "DONE", failed > 0, 8000);
+}
+
+async function importFile(file) {
+  await importBatch([file]);
 }
 
 // --- Lyrics, Subtitles & Karaoke Sync Pad ---
@@ -1216,11 +1369,22 @@ async function init() {
   // Transport controls
   document.getElementById("btnImport").addEventListener("click", () => document.getElementById("fileInput").click());
   document.getElementById("fileInput").addEventListener("change", async (e) => {
-    if (e.target.files?.[0]) {
-      await importFile(e.target.files[0]);
+    if (e.target.files?.length) {
+      await importBatch(e.target.files);
       e.target.value = "";
     }
   });
+  const btnImportFolder = document.getElementById("btnImportFolder");
+  const folderInput = document.getElementById("folderInput");
+  if (btnImportFolder && folderInput) {
+    btnImportFolder.addEventListener("click", () => folderInput.click());
+    folderInput.addEventListener("change", async (e) => {
+      if (e.target.files?.length) {
+        await importBatch(e.target.files);
+        e.target.value = "";
+      }
+    });
+  }
 
   document.getElementById("btnPlay").addEventListener("click", () => {
     if (audio.isPlaying) {
@@ -1688,7 +1852,8 @@ async function init() {
     e.preventDefault();
     dragCounter = 0;
     overlay.classList.remove("visible");
-    for (const f of Array.from(e.dataTransfer.files || [])) await importFile(f);
+    const files = await collectFilesFromDataTransfer(e.dataTransfer);
+    await importBatch(files);
   });
 
   document.getElementById("btnRestart").addEventListener("click", async (e) => {
