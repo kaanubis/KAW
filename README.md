@@ -67,6 +67,42 @@ Designed for high responsiveness on mid-range hardware (16 GB RAM, 4 GB VRAM NVI
 
 ---
 
+## What's Inside Each Build (Out of the Box vs. Optional Downloads)
+
+| Package / Build | Included Out of the Box (Works Immediately) | Downloaded Separately / On Demand |
+| :--- | :--- | :--- |
+| **`Portable-win64.zip`** *(~344 MB)* | Standalone Python 3.12, `uv`, static LGPL `ffmpeg`/`ffprobe`, `env_core` (FastAPI + WebView2 + Tray), **Audio X-Ray** (`xray_librosa_010`), **7-Stage Mastering Rack + VST3 Host** (`master_pedalboard_v1`), **Telegram Bot engine** (`bot_telegram`), and free VST3 plugins (*Dragonfly Reverb* + *Airwindows Consolidated*). Works offline right after extraction. | Heavy AI engines (**Demucs v4**, **BS-Roformer**, **Basic Pitch MIDI** — 1-click install in *Settings → Engines*), extra VST3 catalog packs (*DISTRHO DPF*), your own 64-bit VST3 plugins, and your `@BotFather` Telegram token. |
+| **`Online-Setup.zip`** *(~1.2 MB)* / `git clone` | KAW source code, launchers (`install_kaw.bat` / `install_kaw.sh`), themes, and documentation. | On first run, the installer downloads `uv`, static LGPL `ffmpeg`/`ffprobe`, Python 3.12 + `env_core`, and your chosen modules (X-Ray, Mastering Rack, Telegram Bot, free VST3 pack). AI Stems/MIDI engines remain optional 1-click installs in Settings. |
+| **`Portable-linux-x86_64.tar.gz`** | Standalone Linux runtime, `uv`, core server, base engines (`X-Ray`, `Master`, `Bot`), and `systemd` service template (`core/kaw-bot.service`). | System dependency `libatomic1` (and optional `gir1.2-webkit2-4.1` for native window), optional GPU Stems/MIDI engines, and Linux-native `.vst3` plugins. |
+
+> **Why aren't GPU Stems/MIDI bundled?** PyTorch + CUDA (`Demucs v4`, `BS-Roformer`) and `Basic Pitch` require ~3–7 GB of extra dependencies and model weights. Keeping them as optional 1-click `uv` engines keeps the base release fast and lightweight.
+
+---
+
+## Platform-Specific Notes
+
+- **Windows 10 / 11 (x64) — Primary Platform:**
+  - Zero-console native **WebView2** desktop window (`KAW_Studio.vbs` / `start_kaw.bat`) with optional Windows System Tray icon.
+  - Full **native 64-bit VST3 plugin GUI** (`🎛 UI`) with binary `raw_state` persistence and scanning of `./plugins/vst3/` + `C:\Program Files\Common Files\VST3`.
+  - NVIDIA CUDA GPU acceleration tuned for 4 GB VRAM cards (e.g., RTX 3050 Ti) with strict `GPU Semaphore(1)` and automatic OOM fallback.
+- **Linux (x86_64) & WSL2:**
+  - Requires `libatomic1`. Native desktop window requires WebKit2GTK (`gir1.2-webkit2-4.1`); otherwise KAW cleanly opens in your default browser or runs headless (`./start_kaw.sh --headless`).
+  - Ideal for 24/7 background **Headless Core + Telegram Bot** via `systemd` (`core/kaw-bot.service`).
+  - VST3 plugins must be **Linux x86_64 `.vst3` builds** (Windows `.vst3` binaries are not compatible with Linux). Opening native VST3 plugin windows (`🎛 UI`) requires an active X11/Wayland display; in headless/WSL2 environments without GUI, auto-generated parameter sliders remain available.
+- **Mobile & Tablets (iOS / Android via LAN):**
+  - No app installation needed — open `http://<LAN_IP>:8765/?mode=mobile` (or send `/lan` to your Telegram bot for a ready link + PIN).
+  - Protected by a 6-digit PIN (`HttpOnly` cookie) and **Local-Only Guard (`403`)** that blocks host OS control, shutdown/restart, and native VST3 windows from remote devices.
+
+---
+
+## Security Policy, Issue Priorities & Feedback
+
+- **Priority #1 — Security Issues:** Reports regarding security vulnerabilities (LAN authentication, Local-Only Guard, path traversal, token handling, process isolation) are always reviewed and addressed **first**.
+- **Priority #2 — Features & Enhancements:** Requests for changing or extending functionality are considered **second**, after security and stability fixes.
+- **Feedback & Real-World Stories:** I genuinely welcome your feedback, bug reports, and especially **real-world examples of how KAW helped you in practice** (mastering workflows, AI track cleanup, karaoke sync, stem extraction, or audio archiving). Feel free to open an Issue or Discussion, or reach out via email!
+
+---
+
 ## Architecture
 
 ```mermaid
