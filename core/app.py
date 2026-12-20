@@ -31,10 +31,11 @@ import plugin_manager
 import report_generator
 import subtitles
 from engine_manager import EngineManager
+from platform_utils import open_in_os, reveal_in_os, subproc_kwargs, venv_python
 from worker_manager import WorkerManager
 
 CORE_DIR = Path(__file__).resolve().parent
-BASE_DIR = CORE_DIR.parent
+BASE_DIR = CORE_DIR.parent if CORE_DIR.name == "core" else CORE_DIR
 BIN_DIR = BASE_DIR / "bin"
 if BIN_DIR.exists():
     os.environ["PATH"] = str(BIN_DIR) + os.pathsep + os.environ.get("PATH", "")
@@ -51,8 +52,6 @@ USER_DEFAULT_THEME_FILE = "user_default.json"
 PROTECTED_THEMES = {FACTORY_THEME_FILE}
 
 ALLOWED_AUDIO_EXTS = {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".aiff", ".opus"}
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-DETACHED_PROCESS = getattr(subprocess, "DETACHED_PROCESS", 0)
 SERVER_BOOT_ID = os.urandom(6).hex()
 log = kaw_logger.get_logger("core")
 log.info("=== KAW Core module loaded (boot_id=%s, pid=%s) ===", SERVER_BOOT_ID, os.getpid())
@@ -300,7 +299,7 @@ def _probe_audio_ffprobe(path: Path) -> dict[str, Any]:
             encoding="utf-8",
             errors="replace",
             timeout=15,
-            creationflags=CREATE_NO_WINDOW,
+            **subproc_kwargs(),
         )
         if proc.returncode != 0:
             return {}
@@ -573,7 +572,7 @@ def _check_gpu_info() -> dict[str, Any]:
             text=True,
             encoding="utf-8",
             timeout=5,
-            creationflags=CREATE_NO_WINDOW,
+            **subproc_kwargs(),
         )
         if proc.returncode == 0 and proc.stdout.strip():
             parts = [p.strip() for p in proc.stdout.strip().splitlines()[0].split(",")]
@@ -626,18 +625,18 @@ async def system_shutdown() -> dict[str, str]:
 async def system_restart() -> dict[str, str]:
     await plugin_manager.close_all_editors()
     await bot_manager.stop()
-    pyw_exe = BASE_DIR / "env_core" / "Scripts" / "pythonw.exe"
-    py_exe = pyw_exe if pyw_exe.exists() else (BASE_DIR / "env_core" / "Scripts" / "python.exe")
+    py_exe = venv_python(BASE_DIR / "env_core", windowless=True)
     cur_pid = os.getpid()
     lan_enabled = bool(config_manager.load_config().get("network", {}).get("lan_enabled", False))
     bind_host = "0.0.0.0" if lan_enabled else "127.0.0.1"
     log.info("System restart requested (pid=%s, host=%s, exe=%s)", cur_pid, bind_host, py_exe.name)
     helper_code = (
-        "import subprocess, sys, time; "
+        "import os, subprocess, sys, time; "
         "time.sleep(0.9); "
+        "kw = {'creationflags': 0x08000000} if os.name == 'nt' else {'start_new_session': True}; "
         "subprocess.Popen([sys.argv[1], '-m', 'uvicorn', 'app:app', '--app-dir', sys.argv[2], "
         "'--host', sys.argv[3], '--port', '8765', '--log-level', 'warning'], "
-        "cwd=sys.argv[4], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)"
+        "cwd=sys.argv[4], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)"
     )
 
     async def _do_restart() -> None:
@@ -647,7 +646,7 @@ async def system_restart() -> dict[str, str]:
             cwd=str(BASE_DIR),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            creationflags=CREATE_NO_WINDOW,
+            **subproc_kwargs(new_session=True),
         )
         await asyncio.sleep(0.15)
         os._exit(0)
@@ -1352,10 +1351,11 @@ async def export_audio_file(
     cmd.append(str(out_path))
 
     proc = await asyncio.to_thread(
-        subprocess.run,
-        cmd,
-        capture_output=True,
-        creationflags=CREATE_NO_WINDOW,
+        lambda: subprocess.run(
+            cmd,
+            capture_output=True,
+            **subproc_kwargs(),
+        )
     )
     if proc.returncode != 0 or not out_path.exists():
         if not save_to_disk:
@@ -1456,7 +1456,7 @@ async def open_external_file(body: OpenExternalRequest) -> dict[str, str]:
         raise HTTPException(status_code=404, detail="File does not exist on disk")
     if target.is_file() and target.suffix.lower() not in SAFE_EXTERNAL_EXTS:
         raise HTTPException(status_code=403, detail=f"Opening executable/unsupported file type '{target.suffix}' is forbidden")
-    os.startfile(str(target))
+    open_in_os(target)
     return {"status": "opened", "path": str(target)}
 
 
@@ -1474,10 +1474,7 @@ async def reveal_in_explorer(body: OpenExternalRequest) -> dict[str, str]:
         raise HTTPException(status_code=403, detail="Path outside allowed KAW directories")
     if not target.exists():
         raise HTTPException(status_code=404, detail="Path does not exist on disk")
-    if target.is_file():
-        subprocess.Popen(["explorer.exe", f"/select,{target}"])
-    else:
-        subprocess.Popen(["explorer.exe", str(target)])
+    reveal_in_os(target)
     return {"status": "revealed", "path": str(target)}
 
 

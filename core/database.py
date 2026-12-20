@@ -9,8 +9,10 @@ from typing import Any
 
 import aiosqlite
 
+from platform_utils import venv_python
+
 CORE_DIR = Path(__file__).resolve().parent
-BASE_DIR = CORE_DIR.parent
+BASE_DIR = CORE_DIR.parent if CORE_DIR.name == "core" else CORE_DIR
 DB_PATH = BASE_DIR / "catalog.db"
 
 DEFAULT_ENGINES: list[dict[str, str]] = [
@@ -155,7 +157,7 @@ async def init_db() -> None:
 
         for eng in DEFAULT_ENGINES:
             venv_dir = BASE_DIR / eng["venv_path"]
-            detected_status = "READY" if (venv_dir / "Scripts" / "python.exe").exists() else eng["status"]
+            detected_status = "READY" if venv_python(venv_dir).exists() else eng["status"]
             await conn.execute(
                 """
                 INSERT INTO engines (engine_id, category, version, venv_path, status, hardware)
@@ -346,9 +348,9 @@ async def list_engines() -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = []
         for r in rows:
             d = dict(r)
-            venv_python = BASE_DIR / "engines" / d["engine_id"] / "Scripts" / "python.exe"
+            vpy = venv_python(BASE_DIR / "engines" / d["engine_id"])
             if d["status"] != "INSTALLING":
-                d["status"] = "READY" if venv_python.exists() else "MISSING"
+                d["status"] = "READY" if vpy.exists() else "MISSING"
             result.append(d)
         return result
     finally:

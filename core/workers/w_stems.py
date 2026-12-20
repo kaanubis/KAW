@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import os
 import shutil
 import subprocess
 import sys
@@ -24,7 +25,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_SUBPROC_KW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}
 
 
 def emit(progress: int, stage: str) -> None:
@@ -43,7 +44,7 @@ def ensure_wav_input(input_path: Path, tmp_dir: Path) -> Path:
     subprocess.run(
         [ffmpeg, "-y", "-v", "error", "-i", str(input_path), "-c:a", "pcm_s24le", str(out_wav)],
         check=True,
-        creationflags=CREATE_NO_WINDOW,
+        **_SUBPROC_KW,
     )
     return out_wav
 
@@ -94,7 +95,7 @@ def run_demucs(input_path: Path, output_dir: Path, params: dict[str, Any]) -> di
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                creationflags=CREATE_NO_WINDOW,
+                **_SUBPROC_KW,
             )
 
         proc = _invoke(device, segment)
@@ -140,7 +141,7 @@ def run_roformer(input_path: Path, output_dir: Path, params: dict[str, Any]) -> 
         sep_out = td_path / "sep_out"
         sep_out.mkdir(parents=True, exist_ok=True)
 
-        sep_exe = Path(sys.executable).parent / "audio-separator.exe"
+        sep_exe = Path(sys.executable).parent / ("audio-separator.exe" if os.name == "nt" else "audio-separator")
         cmd_base = [str(sep_exe)] if sep_exe.exists() else [sys.executable, "-m", "audio_separator.utils.cli"]
         cmd = [
             *cmd_base,
@@ -160,7 +161,7 @@ def run_roformer(input_path: Path, output_dir: Path, params: dict[str, Any]) -> 
             text=True,
             encoding="utf-8",
             errors="replace",
-            creationflags=CREATE_NO_WINDOW,
+            **_SUBPROC_KW,
         )
         if proc.returncode != 0:
             raise RuntimeError(f"audio-separator failed (rc={proc.returncode}): {(proc.stderr or proc.stdout)[-800:]}")

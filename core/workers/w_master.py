@@ -40,7 +40,7 @@ def _load_via_ffmpeg(path: Path) -> tuple[np.ndarray, int]:
     ffprobe = shutil.which("ffprobe")
     if not ffmpeg or not ffprobe:
         raise RuntimeError("ffmpeg/ffprobe required to decode this format")
-    no_win = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    no_win_kw = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}
     probe = subprocess.run(
         [
             ffprobe,
@@ -57,8 +57,8 @@ def _load_via_ffmpeg(path: Path) -> tuple[np.ndarray, int]:
         capture_output=True,
         text=True,
         encoding="utf-8",
-        creationflags=no_win,
         check=True,
+        **no_win_kw,
     )
     info = json.loads(probe.stdout)["streams"][0]
     sr = int(info.get("sample_rate") or 44100)
@@ -81,8 +81,8 @@ def _load_via_ffmpeg(path: Path) -> tuple[np.ndarray, int]:
             "pipe:1",
         ],
         capture_output=True,
-        creationflags=no_win,
         check=True,
+        **no_win_kw,
     )
     raw = np.frombuffer(proc.stdout, dtype=np.float32)
     frames = raw.size // ch

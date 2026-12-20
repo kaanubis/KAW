@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 CORE_DIR = Path(__file__).resolve().parent
-BASE_DIR = CORE_DIR.parent
+BASE_DIR = CORE_DIR.parent if CORE_DIR.name == "core" else CORE_DIR
 
 
 def _summarize_recipe(recipe: dict[str, Any]) -> list[str]:

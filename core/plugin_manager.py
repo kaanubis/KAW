@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import shutil
+import tarfile
 import tempfile
 import urllib.request
 import zipfile
@@ -21,18 +22,33 @@ from typing import Any
 
 import config_manager
 import kaw_logger
+from platform_utils import IS_LINUX, IS_MACOS, IS_WINDOWS, subproc_kwargs, venv_python
 
 log = kaw_logger.get_logger("vst3")
 
 CORE_DIR = Path(__file__).resolve().parent
-BASE_DIR = CORE_DIR.parent
+BASE_DIR = CORE_DIR.parent if CORE_DIR.name == "core" else CORE_DIR
 LOCAL_VST3_DIR = BASE_DIR / "plugins" / "vst3"
-SYSTEM_VST3_DIRS = [
-    Path(r"C:\Program Files\Common Files\VST3"),
-]
-MASTER_PYTHON = BASE_DIR / "engines" / "master_pedalboard_v1" / "Scripts" / "python.exe"
-MASTER_PYTHONW = BASE_DIR / "engines" / "master_pedalboard_v1" / "Scripts" / "pythonw.exe"
-CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+if IS_WINDOWS:
+    SYSTEM_VST3_DIRS = [
+        Path(r"C:\Program Files\Common Files\VST3"),
+    ]
+elif IS_MACOS:
+    SYSTEM_VST3_DIRS = [
+        Path("/Library/Audio/Plug-Ins/VST3"),
+        Path.home() / "Library" / "Audio" / "Plug-Ins" / "VST3",
+    ]
+else:
+    SYSTEM_VST3_DIRS = [
+        Path.home() / ".vst3",
+        Path("/usr/lib/vst3"),
+        Path("/usr/local/lib/vst3"),
+        Path("/usr/lib/x86_64-linux-gnu/vst3"),
+    ]
+
+MASTER_PYTHON = venv_python(BASE_DIR / "engines" / "master_pedalboard_v1")
+MASTER_PYTHONW = venv_python(BASE_DIR / "engines" / "master_pedalboard_v1", windowless=True)
 
 # In-memory cache of inspected parameter schemas keyed by resolved plugin path
 _PARAMS_CACHE: dict[str, dict[str, Any]] = {}
@@ -45,8 +61,12 @@ VST3_CATALOG: list[dict[str, Any]] = [
         "name": "Dragonfly Reverb 3.2.10",
         "author": "Michael Willis (GPL-3.0)",
         "category": "Reverb (Hall, Room, Plate, Early Reflections)",
-        "size_mb": 21.4,
-        "url": "https://github.com/michaelwillis/dragonfly-reverb/releases/download/3.2.10/dragonfly-reverb-3.2.10-win64.zip",
+        "size_mb": 21.4 if IS_WINDOWS else 24.0,
+        "url": (
+            "https://github.com/michaelwillis/dragonfly-reverb/releases/download/3.2.10/dragonfly-reverb-3.2.10-win64.zip"
+            if IS_WINDOWS
+            else "https://github.com/michaelwillis/dragonfly-reverb/releases/download/3.2.10/dragonfly-reverb-3.2.10-linux-x86_64.tar.xz"
+        ),
         "expected_files": ["DragonflyHallReverb.vst3", "DragonflyRoomReverb.vst3", "DragonflyPlateReverb.vst3"],
     },
     {
@@ -55,7 +75,11 @@ VST3_CATALOG: list[dict[str, Any]] = [
         "author": "Chris Johnson / BaconPaul (MIT)",
         "category": "Mastering / Analog / Tape / EQ / 300+ DSP",
         "size_mb": 13.4,
-        "url": "https://github.com/baconpaul/airwin2rack/releases/download/DAWPlugin/AirwindowsConsolidated-2026-12-13-c20efdd-Windows.zip",
+        "url": (
+            "https://github.com/baconpaul/airwin2rack/releases/download/DAWPlugin/AirwindowsConsolidated-2026-12-13-c20efdd-Windows.zip"
+            if IS_WINDOWS
+            else "https://github.com/baconpaul/airwin2rack/releases/download/DAWPlugin/AirwindowsConsolidated-2026-12-13-c20efdd-Linux.zip"
+        ),
         "expected_files": ["Airwindows Consolidated.vst3"],
     },
     {
@@ -63,8 +87,12 @@ VST3_CATALOG: list[dict[str, Any]] = [
         "name": "DISTRHO DPF Plugins v1.7",
         "author": "DISTRHO (ISC / GPL)",
         "category": "3-Band EQ, MVerb, PingPongPan, Modulators",
-        "size_mb": 71.1,
-        "url": "https://github.com/DISTRHO/DPF-Plugins/releases/download/v1.7/DPF-Plugins-v1.7-win64.zip",
+        "size_mb": 71.1 if IS_WINDOWS else 48.0,
+        "url": (
+            "https://github.com/DISTRHO/DPF-Plugins/releases/download/v1.7/DPF-Plugins-v1.7-win64.zip"
+            if IS_WINDOWS
+            else "https://github.com/DISTRHO/DPF-Plugins/releases/download/v1.7/DPF-Plugins-v1.7-linux-x86_64.tar.xz"
+        ),
         "expected_files": ["3BandEQ.vst3", "MVerb.vst3"],
     },
 ]
@@ -188,16 +216,33 @@ def uninstall_local_vst3(plugin_id: str) -> bool:
 def _download_and_extract_sync(url: str) -> list[str]:
     LOCAL_VST3_DIR.mkdir(parents=True, exist_ok=True)
     installed: list[str] = []
+    low_url = url.lower().split("?", 1)[0]
     with tempfile.TemporaryDirectory(prefix="kaw_vst3_") as tmp:
         tmp_path = Path(tmp)
-        zip_path = tmp_path / "pkg.zip"
+        if low_url.endswith(".tar.gz") or low_url.endswith(".tgz"):
+            pkg_path = tmp_path / "pkg.tar.gz"
+        elif low_url.endswith(".tar.xz"):
+            pkg_path = tmp_path / "pkg.tar.xz"
+        elif low_url.endswith(".tar.bz2"):
+            pkg_path = tmp_path / "pkg.tar.bz2"
+        else:
+            pkg_path = tmp_path / "pkg.zip"
+
         req = urllib.request.Request(url, headers={"User-Agent": "KAW-Plugin-Installer/0.1"})
-        with urllib.request.urlopen(req, timeout=120) as resp, zip_path.open("wb") as out:
+        with urllib.request.urlopen(req, timeout=120) as resp, pkg_path.open("wb") as out:
             shutil.copyfileobj(resp, out)
 
         ext_dir = tmp_path / "extracted"
-        with zipfile.ZipFile(zip_path, "r") as zf:
-            zf.extractall(ext_dir)
+        ext_dir.mkdir(parents=True, exist_ok=True)
+        if pkg_path.name.endswith(".zip"):
+            with zipfile.ZipFile(pkg_path, "r") as zf:
+                zf.extractall(ext_dir)
+        else:
+            with tarfile.open(pkg_path, "r:*") as tf:
+                try:
+                    tf.extractall(ext_dir, filter="data")
+                except TypeError:
+                    tf.extractall(ext_dir)
 
         # Walk top-down and copy outermost .vst3 bundles/files (never inner x86_64-win DLLs separately)
         def _extract_vst3(cur: Path) -> None:
@@ -228,7 +273,7 @@ async def install_catalog_vst3(catalog_id: str) -> dict[str, Any]:
         raise ValueError(f"Unknown VST3 catalog id: {catalog_id}")
     url = entry["url"]
     if catalog_id == "airwindows_consolidated":
-        # Resolve latest Windows x64 zip from DAWPlugin tag so rolling builds never 404
+        # Resolve latest OS x64 archive from DAWPlugin tag so rolling builds never 404
         try:
             def _resolve_aw() -> str:
                 req = urllib.request.Request(
@@ -239,8 +284,16 @@ async def install_catalog_vst3(catalog_id: str) -> dict[str, Any]:
                     rel = json.loads(resp.read().decode("utf-8"))
                 for a in rel.get("assets", []):
                     nm = a.get("name", "")
-                    if nm.endswith("-Windows.zip") and "arm64" not in nm.lower() and "windows7" not in nm.lower():
-                        return a["browser_download_url"]
+                    low = nm.lower()
+                    if IS_WINDOWS:
+                        if nm.endswith("-Windows.zip") and "arm64" not in low and "windows7" not in low:
+                            return a["browser_download_url"]
+                    elif IS_LINUX:
+                        if ("linux" in low) and (low.endswith(".zip") or low.endswith(".tar.gz")) and "arm" not in low and "aarch64" not in low:
+                            return a["browser_download_url"]
+                    elif IS_MACOS:
+                        if "macos" in low and low.endswith(".dmg"):
+                            return a["browser_download_url"]
                 return url
             url = await asyncio.to_thread(_resolve_aw)
         except Exception:
@@ -319,7 +372,7 @@ print(json.dumps({"name": pl.name, "path": p, "parameters": params[:24]}, ensure
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         env=env,
-        creationflags=CREATE_NO_WINDOW,
+        **subproc_kwargs(),
     )
     try:
         stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=20.0)
@@ -519,7 +572,7 @@ out_file.write_text(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env=env,
-            creationflags=CREATE_NO_WINDOW,
+            **subproc_kwargs(),
         )
         _ACTIVE_EDITORS[res_path] = {"proc": proc, "close_flag": close_flag}
         try:

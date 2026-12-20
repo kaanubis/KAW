@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
 
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_SUBPROC_KW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}
 
 
 def emit(progress: int, stage: str) -> None:
@@ -37,7 +38,7 @@ def ensure_wav_input(input_path: Path, tmp_dir: Path) -> Path:
     subprocess.run(
         [ffmpeg, "-y", "-v", "error", "-i", str(input_path), "-ar", "22050", "-ac", "1", str(out_wav)],
         check=True,
-        creationflags=CREATE_NO_WINDOW,
+        **_SUBPROC_KW,
     )
     return out_wav
 

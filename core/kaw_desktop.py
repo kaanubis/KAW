@@ -1,32 +1,44 @@
-"""KaAnubis Audio Workbench (KAW) — Native Desktop Shell (Windows WebView2, Zero-Console).
+"""KaAnubis Audio Workbench (KAW) — Cross-Platform Native Desktop Shell.
 
-- Launches or attaches to local KAW FastAPI Core (http://127.0.0.1:8765) without a console window.
-- Opens a standalone native WebView2 window (no browser tabs, address bar, or browser profile).
-- Dynamically enables/disables a Windows System Tray icon according to Settings (`desktop.tray_enabled`).
-- Supports minimize-to-tray on close (`desktop.minimize_to_tray_on_close`) and clean shutdown.
+- Windows: standalone WebView2 window (`edgechromium`), zero console, optional System Tray.
+- Linux: standalone WebKit2GTK window (`gtk`), optional AppIndicator/Tray, automatic fallback
+  to default web browser when GTK/WebKit2GTK or display server is unavailable.
+- Launches or attaches to local KAW FastAPI Core (http://127.0.0.1:8765).
 """
 
 from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
 import time
 import urllib.request
+import webbrowser
 from pathlib import Path
 from typing import Any
 
-import pystray
-import webview
-from PIL import Image, ImageDraw
+from platform_utils import IS_WINDOWS, subproc_kwargs, venv_python
+
+try:
+    import webview  # type: ignore
+except Exception:
+    webview = None  # type: ignore
+
+try:
+    import pystray  # type: ignore
+    from PIL import Image, ImageDraw  # type: ignore
+except Exception:
+    pystray = None  # type: ignore
+    Image = None  # type: ignore
+    ImageDraw = None  # type: ignore
 
 CORE_DIR = Path(__file__).resolve().parent
-BASE_DIR = CORE_DIR.parent
+BASE_DIR = CORE_DIR.parent if CORE_DIR.name == "core" else CORE_DIR
 CONFIG_PATH = BASE_DIR / "kaw_config.json"
 API_BASE = "http://127.0.0.1:8765"
-CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 
 def load_desktop_cfg() -> dict[str, Any]:
@@ -61,13 +73,11 @@ def is_bot_running() -> bool:
     return False
 
 
-def create_kaw_icon_image(size: int = 64) -> Image.Image:
-    """Generate a crisp dark-void + cyan laser waveform icon for the Windows System Tray."""
+def create_kaw_icon_image(size: int = 64) -> Any:
+    """Generate a crisp dark-void + cyan laser waveform icon for the System Tray."""
     img = Image.new("RGBA", (size, size), (5, 7, 10, 255))
     draw = ImageDraw.Draw(img)
-    # Outer cyan frame
     draw.rectangle([2, 2, size - 3, size - 3], outline=(0, 229, 255, 255), width=2)
-    # Stylized waveform bars
     bars = [0.22, 0.55, 0.85, 0.42, 0.92, 0.65, 0.30]
     bw = max(3, (size - 20) // (len(bars) * 2 - 1))
     mid = size // 2
@@ -83,8 +93,8 @@ class KawDesktopApp:
     def __init__(self) -> None:
         self.server_proc: subprocess.Popen | None = None
         self.owns_server = False
-        self.window: webview.Window | None = None
-        self.tray_icon: pystray.Icon | None = None
+        self.window: Any = None
+        self.tray_icon: Any = None
         self.tray_thread: threading.Thread | None = None
         self.force_quit = False
         self.stop_watcher = threading.Event()
@@ -96,7 +106,7 @@ class KawDesktopApp:
 
         cfg = load_desktop_cfg()
         bind_host = "0.0.0.0" if cfg["lan_enabled"] else "127.0.0.1"
-        py_exe = BASE_DIR / "env_core" / "Scripts" / "pythonw.exe"
+        py_exe = venv_python(BASE_DIR / "env_core", windowless=True)
         if not py_exe.exists():
             py_exe = Path(sys.executable)
 
@@ -113,7 +123,7 @@ class KawDesktopApp:
             env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            creationflags=CREATE_NO_WINDOW,
+            **subproc_kwargs(new_session=True),
         )
         self.owns_server = True
 
@@ -124,10 +134,10 @@ class KawDesktopApp:
             time.sleep(0.2)
 
     def start_tray(self) -> None:
-        if self.tray_icon is not None:
+        if self.tray_icon is not None or pystray is None or Image is None:
             return
 
-        def on_open(icon, item) -> None:
+        def on_open(icon: Any, item: Any) -> None:
             if self.window:
                 try:
                     self.window.show()
@@ -135,14 +145,14 @@ class KawDesktopApp:
                 except Exception:
                     pass
 
-        def on_reload(icon, item) -> None:
+        def on_reload(icon: Any, item: Any) -> None:
             if self.window:
                 try:
                     self.window.load_url(f"{API_BASE}/?_r={int(time.time())}")
                 except Exception:
                     pass
 
-        def on_quit(icon, item) -> None:
+        def on_quit(icon: Any, item: Any) -> None:
             self.force_quit = True
             self.stop_tray()
             if self.window:
@@ -151,16 +161,19 @@ class KawDesktopApp:
                 except Exception:
                     pass
 
-        menu = pystray.Menu(
-            pystray.MenuItem("Открыть KAW Studio", on_open, default=True),
-            pystray.MenuItem("Обновить интерфейс", on_reload),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Выход (Остановить KAW)", on_quit),
-        )
-        icon = pystray.Icon("KAW", create_kaw_icon_image(64), "KaAnubis Audio Workbench (KAW)", menu)
-        self.tray_icon = icon
-        self.tray_thread = threading.Thread(target=icon.run, daemon=True)
-        self.tray_thread.start()
+        try:
+            menu = pystray.Menu(
+                pystray.MenuItem("Open KAW Studio", on_open, default=True),
+                pystray.MenuItem("Reload UI", on_reload),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem("Exit (Stop KAW)", on_quit),
+            )
+            icon = pystray.Icon("KAW", create_kaw_icon_image(64), "KaAnubis Audio Workbench (KAW)", menu)
+            self.tray_icon = icon
+            self.tray_thread = threading.Thread(target=icon.run, daemon=True)
+            self.tray_thread.start()
+        except Exception:
+            self.tray_icon = None
 
     def stop_tray(self) -> None:
         if self.tray_icon is not None:
@@ -183,7 +196,7 @@ class KawDesktopApp:
         if self.force_quit:
             return True
         cfg = load_desktop_cfg()
-        if cfg["tray_enabled"] and cfg["minimize_to_tray_on_close"]:
+        if cfg["tray_enabled"] and cfg["minimize_to_tray_on_close"] and self.tray_icon is not None:
             if self.window:
                 try:
                     self.window.hide()
@@ -195,10 +208,8 @@ class KawDesktopApp:
     def shutdown_backend(self) -> None:
         self.stop_watcher.set()
         self.stop_tray()
-        # If we own the server and no detached Telegram bot should remain alive, shut down cleanly
         if self.owns_server:
             if not self.force_quit and is_bot_running():
-                # Keep Headless Core + Bot alive if user didn't explicitly force-quit from tray
                 return
             try:
                 req = urllib.request.Request(
@@ -210,10 +221,32 @@ class KawDesktopApp:
                 if self.server_proc and self.server_proc.poll() is None:
                     self.server_proc.terminate()
 
+    def _run_browser_fallback(self) -> None:
+        print(f"[KAW] Native WebView unavailable — running in browser mode at {API_BASE}")
+        if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or IS_WINDOWS:
+            try:
+                webbrowser.open(API_BASE)
+            except Exception:
+                pass
+        if not self.owns_server:
+            return
+        print("[KAW] Press Ctrl+C to stop KAW Core.")
+        try:
+            if self.server_proc:
+                self.server_proc.wait()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            self.shutdown_backend()
+
     def run(self) -> None:
         self.ensure_server()
 
-        # Enable file downloads & crisp dark background in WebView2
+        has_display = IS_WINDOWS or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+        if webview is None or not has_display:
+            self._run_browser_fallback()
+            return
+
         webview.settings["ALLOW_DOWNLOADS"] = True
 
         self.window = webview.create_window(
@@ -230,12 +263,21 @@ class KawDesktopApp:
         watcher = threading.Thread(target=self.watch_tray_config, daemon=True)
         watcher.start()
 
+        gui_backend = "edgechromium" if IS_WINDOWS else "gtk"
         try:
-            webview.start(gui="edgechromium", debug=False)
+            webview.start(gui=gui_backend, debug=False)
+        except Exception as exc:
+            print(f"[KAW] WebView ({gui_backend}) failed: {exc}")
+            self.stop_watcher.set()
+            self.stop_tray()
+            self._run_browser_fallback()
+            return
         finally:
             self.shutdown_backend()
 
 
 if __name__ == "__main__":
     os.chdir(BASE_DIR)
+    if not IS_WINDOWS:
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
     KawDesktopApp().run()

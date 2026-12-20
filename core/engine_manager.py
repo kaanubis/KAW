@@ -11,12 +11,12 @@ from pathlib import Path
 from typing import Any, Callable, Coroutine
 
 import database
+from platform_utils import subproc_kwargs, venv_python
 
 CORE_DIR = Path(__file__).resolve().parent
-BASE_DIR = CORE_DIR.parent
+BASE_DIR = CORE_DIR.parent if CORE_DIR.name == "core" else CORE_DIR
 MANIFEST_PATH = CORE_DIR / "engines_manifest.json"
 ENGINES_DIR = BASE_DIR / "engines"
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 BroadcastFn = Callable[[str, dict[str, Any]], Coroutine[Any, Any, None]]
 
@@ -56,7 +56,7 @@ class EngineManager:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
             env=env,
-            creationflags=CREATE_NO_WINDOW,
+            **subproc_kwargs(),
         )
         assert proc.stdout is not None
         while True:
@@ -80,7 +80,7 @@ class EngineManager:
             if rc1 != 0:
                 raise RuntimeError(f"uv venv failed with exit code {rc1}")
 
-            py_exe = venv_dir / "Scripts" / "python.exe"
+            py_exe = venv_python(venv_dir)
             cmd = ["uv", "pip", "install", "--python", str(py_exe), *extra_args, *packages]
             await self.broadcast("engine_log", {"engine_id": engine_id, "line": f"Installing: {' '.join(packages)}..."})
             rc2 = await self._stream_cmd(engine_id, cmd)

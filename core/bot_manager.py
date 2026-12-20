@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Any, Callable, Coroutine
 
 import config_manager
+from platform_utils import kill_process_tree, subproc_kwargs, venv_python
 
 CORE_DIR = Path(__file__).resolve().parent
-BASE_DIR = CORE_DIR.parent
+BASE_DIR = CORE_DIR.parent if CORE_DIR.name == "core" else CORE_DIR
 ENV_PATH = BASE_DIR / ".env"
 BOT_SCRIPT = CORE_DIR / "integrations" / "telegram_bot" / "bot.py"
-BOT_VENV_PY = BASE_DIR / "engines" / "bot_telegram" / "Scripts" / "python.exe"
+BOT_VENV_PY = venv_python(BASE_DIR / "engines" / "bot_telegram")
 BOT_PID_FILE = BASE_DIR / ".cache" / "bot.pid"
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 BroadcastFn = Callable[[str, dict[str, Any]], Coroutine[Any, Any, None]]
 
@@ -148,11 +148,7 @@ class BotManager:
             try:
                 old_pid = int(BOT_PID_FILE.read_text(encoding="utf-8").strip())
                 if old_pid > 0:
-                    subprocess.run(
-                        ["taskkill", "/F", "/T", "/PID", str(old_pid)],
-                        capture_output=True,
-                        creationflags=CREATE_NO_WINDOW,
-                    )
+                    kill_process_tree(old_pid)
             except Exception:
                 pass
             BOT_PID_FILE.unlink(missing_ok=True)
@@ -164,7 +160,7 @@ class BotManager:
             stderr=asyncio.subprocess.STDOUT,
             cwd=str(BASE_DIR),
             env=env,
-            creationflags=CREATE_NO_WINDOW,
+            **subproc_kwargs(new_session=True),
         )
         try:
             BOT_PID_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -203,11 +199,7 @@ class BotManager:
         self.status_detail = "Stopped by user"
         if proc and proc.returncode is None:
             try:
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                    capture_output=True,
-                    creationflags=CREATE_NO_WINDOW,
-                )
+                kill_process_tree(proc.pid)
             except Exception:
                 proc.kill()
             try:

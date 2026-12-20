@@ -1,0 +1,22 @@
+# systemd --user service template for KaAnubis Audio Workbench (Headless Core + Telegram Bot)
+# Installation:
+#   mkdir -p ~/.config/systemd/user
+#   sed "s|__KAW_DIR__|$(pwd)|g" core/kaw-bot.service > ~/.config/systemd/user/kaw-bot.service
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now kaw-bot.service
+
+[Unit]
+Description=KaAnubis Audio Workbench (KAW) Headless Core & Telegram Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__KAW_DIR__
+ExecStart=__KAW_DIR__/start_kaw_bot.sh
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUTF8=1
+
+[Install]
+WantedBy=default.target

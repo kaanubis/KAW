@@ -49,10 +49,21 @@ Designed for high responsiveness on mid-range hardware (16 GB RAM, 4 GB VRAM NVI
    - Includes standalone Python 3.12, static LGPL FFmpeg, `uv`, X-Ray, Mastering Rack, Telegram Bot, and free VST3 plugins (*Dragonfly Reverb* + *Airwindows Consolidated*).
    - Optional GPU Stems/MIDI engines can be installed in 1 click under **Settings → Engines**.
 
-### Option B — Minimal Online Installer
+### Option B — Minimal Online Installer (Windows)
 1. Download **`KAW-0.1.0-beta-Online-Setup.zip`** (or clone this repository).
 2. Run **`install_kaw.bat`**, choose installation & export folders and desired modules.
 3. Launch via the Desktop shortcut **KAW Studio** or `KAW_Studio.vbs`.
+
+### Option C — Linux (x86_64 / WSL2)
+1. Ensure `libatomic1` is installed (`sudo apt install -y libatomic1` on Debian/Ubuntu; for native desktop window instead of browser fallback, also install WebKit2GTK `gir1.2-webkit2-4.1`).
+2. Clone the repository (or unpack **`KAW-0.1.0-beta-Portable-linux-x86_64.tar.gz`** from Releases) and run:
+   ```bash
+   chmod +x install_kaw.sh start_kaw.sh start_kaw_bot.sh
+   ./install_kaw.sh
+   ./start_kaw.sh              # Desktop GUI / Browser
+   ./start_kaw.sh --headless   # Headless FastAPI Core only
+   ./start_kaw_bot.sh          # Headless Core + Telegram Bot (see core/kaw-bot.service for systemd)
+   ```
 
 ---
 

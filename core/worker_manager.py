@@ -15,13 +15,13 @@ from pathlib import Path
 from typing import Any, Callable, Coroutine
 
 import database
+from platform_utils import kill_process_tree, subproc_kwargs, venv_python
 
 CORE_DIR = Path(__file__).resolve().parent
-BASE_DIR = CORE_DIR.parent
+BASE_DIR = CORE_DIR.parent if CORE_DIR.name == "core" else CORE_DIR
 CACHE_DIR = BASE_DIR / ".cache"
 RENDERS_DIR = BASE_DIR / "renders"
 WORKERS_DIR = CORE_DIR / "workers"
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 BroadcastFn = Callable[[str, dict[str, Any]], Coroutine[Any, Any, None]]
 
@@ -146,8 +146,8 @@ class WorkerManager:
         if not asset:
             raise ValueError(f"Asset {sha256} not found")
 
-        venv_python = BASE_DIR / "engines" / engine_id / "Scripts" / "python.exe"
-        if not venv_python.exists():
+        vpy = venv_python(BASE_DIR / "engines" / engine_id)
+        if not vpy.exists():
             raise RuntimeError(f"Engine '{engine_id}' is not installed. Install it in Settings -> Engines.")
 
         params_hash = self.hash_params(params)
@@ -177,7 +177,7 @@ class WorkerManager:
                 task_type=task_type,
                 engine_id=engine_id,
                 worker_script=worker_script,
-                venv_python=venv_python,
+                venv_python=vpy,
                 params=params,
                 params_hash=params_hash,
                 use_gpu=use_gpu,
@@ -240,7 +240,7 @@ class WorkerManager:
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                     env=env,
-                    creationflags=CREATE_NO_WINDOW,
+                    **subproc_kwargs(new_session=True),
                 )
                 self.processes[job_id] = proc
 
@@ -328,8 +328,8 @@ class WorkerManager:
         asset = await database.get_asset(sha256)
         if not asset:
             raise ValueError(f"Asset {sha256} not found")
-        venv_python = BASE_DIR / "engines" / engine_id / "Scripts" / "python.exe"
-        if not venv_python.exists():
+        vpy = venv_python(BASE_DIR / "engines" / engine_id)
+        if not vpy.exists():
             raise RuntimeError(f"Engine '{engine_id}' is not installed")
 
         params = json.loads(json.dumps(recipe))
@@ -358,7 +358,7 @@ class WorkerManager:
                 job_id=job_id,
                 asset=asset,
                 engine_id=engine_id,
-                venv_python=venv_python,
+                venv_python=vpy,
                 params=params,
                 label=label,
             )
@@ -411,7 +411,7 @@ class WorkerManager:
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                     env=env,
-                    creationflags=CREATE_NO_WINDOW,
+                    **subproc_kwargs(new_session=True),
                 )
                 self.processes[job_id] = proc
                 assert proc.stdout is not None
@@ -532,11 +532,7 @@ class WorkerManager:
         if not proc:
             return False
         try:
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                capture_output=True,
-                creationflags=CREATE_NO_WINDOW,
-            )
+            kill_process_tree(proc.pid)
         except Exception:
             proc.kill()
         if job_id in self.active_jobs:

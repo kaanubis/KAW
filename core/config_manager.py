@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import socket
 import sqlite3
@@ -12,10 +13,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from platform_utils import subproc_kwargs, venv_python
+
 CORE_DIR = Path(__file__).resolve().parent
-BASE_DIR = CORE_DIR.parent
+BASE_DIR = CORE_DIR.parent if CORE_DIR.name == "core" else CORE_DIR
 CONFIG_PATH = BASE_DIR / "kaw_config.json"
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def generate_pin() -> str:
@@ -256,16 +258,16 @@ def _fetch_pypi_latest(pkg: str) -> str | None:
 def inspect_packages(check_updates: bool = False) -> list[dict[str, Any]]:
     """Collect installed versions of key libraries across env_core and installed engines."""
     targets = [
-        ("env_core", BASE_DIR / "env_core" / "Scripts" / "python.exe", ["fastapi", "uvicorn", "aiosqlite", "mutagen"]),
+        ("env_core", venv_python(BASE_DIR / "env_core"), ["fastapi", "uvicorn", "aiosqlite", "mutagen"]),
         (
             "xray_librosa_010",
-            BASE_DIR / "engines" / "xray_librosa_010" / "Scripts" / "python.exe",
+            venv_python(BASE_DIR / "engines" / "xray_librosa_010"),
             ["librosa", "scipy", "numpy", "soundfile", "pyloudnorm", "matplotlib"],
         ),
         (
             "master_pedalboard_v1",
-            BASE_DIR / "engines" / "master_pedalboard_v1" / "Scripts" / "python.exe",
-            ["pedalboard", "scipy", "pyloudnorm", "matchering"],
+            venv_python(BASE_DIR / "engines" / "master_pedalboard_v1"),
+            ["pedalboard", "scipy", "pyloudnorm", "soundfile"],
         ),
     ]
 
@@ -290,7 +292,7 @@ def inspect_packages(check_updates: bool = False) -> list[dict[str, Any]]:
                 capture_output=True,
                 text=True,
                 timeout=8,
-                creationflags=CREATE_NO_WINDOW,
+                **subproc_kwargs(),
             )
             versions = json.loads(proc.stdout) if proc.returncode == 0 else {}
         except Exception:
