@@ -10,25 +10,31 @@ export class MasterRack {
   }
 
   async init() {
+    await this.refreshPresets();
+    this.bindEvents();
+  }
+
+  async refreshPresets(selectKey = null) {
     const res = await fetch("/api/master/presets");
     if (!res.ok) return;
     const data = await res.json();
     this.presets = data.presets || {};
 
     const sel = document.getElementById("masterPresetSelect");
+    const prev = selectKey || sel.value;
     sel.innerHTML = "";
     for (const [key, p] of Object.entries(this.presets)) {
       const opt = document.createElement("option");
       opt.value = key;
-      opt.textContent = p.name;
+      opt.textContent = p.builtin === false ? `★ ${p.name}` : p.name;
       sel.appendChild(opt);
     }
 
-    const firstKey = Object.keys(this.presets)[0];
-    if (firstKey) {
-      this.loadPreset(firstKey);
+    const chosen = prev && this.presets[prev] ? prev : Object.keys(this.presets)[0];
+    if (chosen) {
+      sel.value = chosen;
+      this.loadPreset(chosen);
     }
-    this.bindEvents();
   }
 
   loadPreset(key) {
@@ -36,6 +42,8 @@ export class MasterRack {
     if (!p) return;
     this.recipe = structuredClone(p.recipe);
     document.getElementById("masterLabelInput").value = p.name.split("(")[0].trim();
+    const delBtn = document.getElementById("btnDeleteMasterPreset");
+    if (delBtn) delBtn.style.display = p.builtin === false ? "" : "none";
     this.syncInputsFromRecipe();
   }
 
@@ -218,6 +226,42 @@ export class MasterRack {
     document.getElementById("btnRenderMaster").addEventListener("click", () => this.triggerRender("full"));
     document.getElementById("btnPreviewLoopMaster").addEventListener("click", () => this.triggerRender("slice"));
     document.getElementById("btnApplySelectionMaster").addEventListener("click", () => this.triggerRender("apply_in_place"));
+
+    document.getElementById("btnSaveMasterPreset")?.addEventListener("click", async () => {
+      const suggested = document.getElementById("masterLabelInput")?.value.trim() || "My Preset";
+      const name = prompt("Имя пресета (будет сохранён в ./presets/ и доступен в меню, Telegram-боте и CLI):", suggested);
+      if (!name || !name.trim()) return;
+      const recipe = this.collectRecipeFromUI();
+      if (this.cb.getVst3Chain) {
+        const chain = this.cb.getVst3Chain();
+        if (chain && chain.length) recipe.vst3_chain = chain;
+      }
+      const res = await fetch("/api/master/presets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), recipe }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        await this.refreshPresets(d.preset?.id);
+        window.dispatchEvent(new CustomEvent("kaw:presets-changed"));
+      } else {
+        const err = await res.json().catch(() => ({ detail: "Save preset failed" }));
+        alert(err.detail);
+      }
+    });
+
+    document.getElementById("btnDeleteMasterPreset")?.addEventListener("click", async () => {
+      const sel = document.getElementById("masterPresetSelect");
+      const pid = sel?.value;
+      if (!pid || this.presets[pid]?.builtin !== false) return;
+      if (!confirm(`Удалить пресет «${this.presets[pid].name}»?`)) return;
+      const res = await fetch(`/api/master/presets/${encodeURIComponent(pid)}`, { method: "DELETE" });
+      if (res.ok) {
+        await this.refreshPresets();
+        window.dispatchEvent(new CustomEvent("kaw:presets-changed"));
+      }
+    });
 
     document.querySelectorAll(".export-audio-btn").forEach((btn) => {
       btn.addEventListener("click", () => {

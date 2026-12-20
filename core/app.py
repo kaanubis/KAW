@@ -28,6 +28,7 @@ import config_manager
 import database
 import kaw_logger
 import plugin_manager
+import presets_manager
 import report_generator
 import subtitles
 from engine_manager import EngineManager
@@ -86,87 +87,7 @@ ws_manager = ConnectionManager()
 worker_manager = WorkerManager(ws_manager.broadcast)
 engine_manager = EngineManager(ws_manager.broadcast)
 bot_manager = bot_mod.BotManager(ws_manager.broadcast)
-
-MASTER_PRESETS: dict[str, dict[str, Any]] = {
-    "streaming_14": {
-        "name": "Streaming Clean (-14 LUFS)",
-        "recipe": {
-            "trim": {"bypass": False, "input_trim_db": 0.0},
-            "eq": {"bypass": False, "hpf_hz": 26, "cut1_hz": 300, "cut1_db": -1.2, "cut1_q": 2.0, "cut2_hz": 4200, "cut2_db": -1.0, "cut2_q": 2.5, "low_shelf_db": 0.0, "high_shelf_db": 0.8},
-            "ms": {"bypass": False, "bass_mono_hz": 115, "stereo_width": 1.05},
-            "multiband": {"bypass": False, "low_thresh_db": -18, "low_ratio": 1.8, "mid_thresh_db": -18, "mid_ratio": 1.6, "high_thresh_db": -20, "high_ratio": 2.0},
-            "glue": {"bypass": False, "sat_drive": 0.15, "glue_thresh_db": -14, "glue_ratio": 1.6},
-            "reference": {"bypass": True, "ref_mix": 0},
-            "limiter": {"bypass": False, "target_lufs": -14.0, "ceiling_dbtp": -1.0},
-            "bit_depth": 24,
-        },
-    },
-    "club_95": {
-        "name": "Club / Electronic (-9.5 LUFS)",
-        "recipe": {
-            "trim": {"bypass": False, "input_trim_db": 0.0},
-            "eq": {"bypass": False, "hpf_hz": 28, "cut1_hz": 280, "cut1_db": -1.8, "cut1_q": 2.2, "cut2_hz": 4000, "cut2_db": -1.5, "cut2_q": 2.5, "low_shelf_db": 1.5, "high_shelf_db": 1.2},
-            "ms": {"bypass": False, "bass_mono_hz": 125, "stereo_width": 1.12},
-            "multiband": {"bypass": False, "low_thresh_db": -16, "low_ratio": 2.5, "mid_thresh_db": -16, "mid_ratio": 2.0, "high_thresh_db": -18, "high_ratio": 2.5},
-            "glue": {"bypass": False, "sat_drive": 0.30, "glue_thresh_db": -12, "glue_ratio": 2.2},
-            "reference": {"bypass": True, "ref_mix": 0},
-            "limiter": {"bypass": False, "target_lufs": -9.5, "ceiling_dbtp": -1.0},
-            "bit_depth": 24,
-        },
-    },
-    "ai_deharsh": {
-        "name": "AI Track De-Harsh (Suno/Udio Fix)",
-        "recipe": {
-            "trim": {"bypass": False, "input_trim_db": 0.0},
-            "eq": {"bypass": False, "hpf_hz": 28, "cut1_hz": 320, "cut1_db": -2.0, "cut1_q": 1.8, "cut2_hz": 4500, "cut2_db": -2.8, "cut2_q": 2.2, "low_shelf_db": 0.5, "high_shelf_db": 1.0},
-            "ms": {"bypass": False, "bass_mono_hz": 120, "stereo_width": 1.08},
-            "multiband": {"bypass": False, "low_thresh_db": -18, "low_ratio": 2.0, "mid_thresh_db": -17, "mid_ratio": 1.8, "high_thresh_db": -22, "high_ratio": 3.2},
-            "glue": {"bypass": False, "sat_drive": 0.22, "glue_thresh_db": -14, "glue_ratio": 1.8},
-            "reference": {"bypass": True, "ref_mix": 0},
-            "limiter": {"bypass": False, "target_lufs": -13.0, "ceiling_dbtp": -1.0},
-            "bit_depth": 24,
-        },
-    },
-    "wall_of_sound": {
-        "name": "Стена звука (-9 LUFS)",
-        "recipe": {
-            "trim": {"bypass": False, "input_trim_db": 0.0},
-            "eq": {"bypass": False, "hpf_hz": 30, "cut1_hz": 300, "cut1_db": -1.0, "cut1_q": 1.5, "cut2_hz": 3800, "cut2_db": -1.2, "cut2_q": 2.0, "low_shelf_db": 1.8, "high_shelf_db": 1.5},
-            "ms": {"bypass": False, "bass_mono_hz": 120, "stereo_width": 1.15},
-            "multiband": {"bypass": False, "low_thresh_db": -15, "low_ratio": 2.8, "mid_thresh_db": -15, "mid_ratio": 2.5, "high_thresh_db": -18, "high_ratio": 2.8},
-            "glue": {"bypass": False, "sat_drive": 0.35, "glue_thresh_db": -12, "glue_ratio": 2.5},
-            "reference": {"bypass": True, "ref_mix": 0},
-            "limiter": {"bypass": False, "target_lufs": -9.0, "ceiling_dbtp": -1.0},
-            "bit_depth": 24,
-        },
-    },
-    "more_air": {
-        "name": "Больше воздуха (Acoustic / Classical)",
-        "recipe": {
-            "trim": {"bypass": False, "input_trim_db": 0.0},
-            "eq": {"bypass": False, "hpf_hz": 24, "cut1_hz": 260, "cut1_db": -1.2, "cut1_q": 1.8, "cut2_hz": 4200, "cut2_db": -0.6, "cut2_q": 2.2, "low_shelf_db": 0.0, "high_shelf_db": 1.6},
-            "ms": {"bypass": False, "bass_mono_hz": 100, "stereo_width": 1.10},
-            "multiband": {"bypass": False, "low_thresh_db": -20, "low_ratio": 1.5, "mid_thresh_db": -20, "mid_ratio": 1.4, "high_thresh_db": -22, "high_ratio": 1.6},
-            "glue": {"bypass": False, "sat_drive": 0.05, "glue_thresh_db": -16, "glue_ratio": 1.5},
-            "reference": {"bypass": True, "ref_mix": 0},
-            "limiter": {"bypass": False, "target_lufs": -14.0, "ceiling_dbtp": -1.0},
-            "bit_depth": 24,
-        },
-    },
-    "deep_bass": {
-        "name": "Мощные басы (Focused Low-End)",
-        "recipe": {
-            "trim": {"bypass": False, "input_trim_db": 0.0},
-            "eq": {"bypass": False, "hpf_hz": 26, "cut1_hz": 340, "cut1_db": -2.0, "cut1_q": 1.8, "cut2_hz": 4200, "cut2_db": -0.8, "cut2_q": 2.0, "low_shelf_db": 3.0, "high_shelf_db": 0.8},
-            "ms": {"bypass": False, "bass_mono_hz": 130, "stereo_width": 1.06},
-            "multiband": {"bypass": False, "low_thresh_db": -16, "low_ratio": 2.6, "mid_thresh_db": -18, "mid_ratio": 1.8, "high_thresh_db": -20, "high_ratio": 2.0},
-            "glue": {"bypass": False, "sat_drive": 0.28, "glue_thresh_db": -14, "glue_ratio": 2.0},
-            "reference": {"bypass": True, "ref_mix": 0},
-            "limiter": {"bypass": False, "target_lufs": -11.0, "ceiling_dbtp": -1.0},
-            "bit_depth": 24,
-        },
-    },
-}
+MASTER_PRESETS = presets_manager.BUILTIN_PRESETS
 
 
 @asynccontextmanager
@@ -189,6 +110,7 @@ _PIN_FAILS: dict[str, list[float]] = {}
 
 LOCAL_ONLY_EXACT = {
     "/api/network/regenerate-pin",
+    "/api/network/check-port",
     "/api/desktop/config",
     "/api/help/config",
     "/api/ui/config",
@@ -218,6 +140,8 @@ def _is_local_only_endpoint(method: str, path: str) -> bool:
     if path.startswith("/api/system/") and path != "/api/system/health":
         return True
     if path.startswith("/api/bot/"):
+        return True
+    if path.startswith("/api/master/presets") and m != "GET":
         return True
     if path.startswith("/api/themes/") and m == "DELETE":
         return True
@@ -1367,7 +1291,33 @@ async def remove_engine(engine_id: str) -> dict[str, Any]:
 
 @app.get("/api/master/presets")
 async def get_master_presets() -> dict[str, Any]:
-    return {"presets": MASTER_PRESETS}
+    return {"presets": presets_manager.get_all_presets()}
+
+
+class SaveMasterPresetRequest(BaseModel):
+    name: str
+    recipe: dict[str, Any]
+    preset_id: str | None = None
+
+
+@app.post("/api/master/presets")
+async def save_master_preset(body: SaveMasterPresetRequest) -> dict[str, Any]:
+    try:
+        saved = presets_manager.save_user_preset(body.name, body.recipe, body.preset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"status": "saved", "preset": saved}
+
+
+@app.delete("/api/master/presets/{preset_id}")
+async def remove_master_preset(preset_id: str) -> dict[str, Any]:
+    try:
+        ok = presets_manager.delete_user_preset(preset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not ok:
+        raise HTTPException(status_code=404, detail="Preset not found")
+    return {"status": "deleted", "preset_id": preset_id}
 
 
 class MasterRequest(BaseModel):
@@ -1990,6 +1940,39 @@ async def regenerate_lan_pin() -> dict[str, str]:
     return {"status": "ok", "pin": new_pin}
 
 
+@app.get("/api/network/check-port")
+async def check_network_port(port: int = Query(...)) -> dict[str, Any]:
+    """Check whether a TCP port is valid and available to bind on this host."""
+    import socket as _socket
+
+    if port < 1024 or port > 65535:
+        return {"port": port, "valid": False, "available": False, "current": False, "reason": "Port must be between 1024 and 65535"}
+
+    cfg = config_manager.load_config()
+    cur_port = config_manager.get_server_port(cfg)
+    if port == cur_port:
+        return {"port": port, "valid": True, "available": True, "current": True, "reason": "Current active KAW port"}
+
+    bind_host = "0.0.0.0" if bool((cfg.get("network") or {}).get("lan_enabled", False)) else "127.0.0.1"
+
+    def _probe() -> tuple[bool, str]:
+        s = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+        try:
+            s.settimeout(0.5)
+            # On Windows, SO_EXCLUSIVEADDRUSE prevents false positives when another process bound the port
+            if hasattr(_socket, "SO_EXCLUSIVEADDRUSE"):
+                s.setsockopt(_socket.SOL_SOCKET, _socket.SO_EXCLUSIVEADDRUSE, 1)
+            s.bind((bind_host, port))
+            return True, "Port is free and ready"
+        except OSError as exc:
+            return False, f"Port {port} is busy or unavailable ({exc.strerror or exc})"
+        finally:
+            s.close()
+
+    avail, reason = await asyncio.to_thread(_probe)
+    return {"port": port, "valid": True, "available": avail, "current": False, "reason": reason}
+
+
 @app.get("/api/jobs/active")
 async def get_active_jobs() -> dict[str, Any]:
     return {"jobs": worker_manager.get_active_jobs_list()}
@@ -2315,25 +2298,27 @@ async def get_bot_presets() -> dict[str, Any]:
     cfg = config_manager.load_config()
     tg_cfg = (cfg.get("modules") or {}).get("telegram_bot") or {}
     saved = tg_cfg.get("allowed_presets")
-    all_ids = list(MASTER_PRESETS.keys())
+    all_presets = presets_manager.get_all_presets()
+    all_ids = list(all_presets.keys())
     if isinstance(saved, list):
-        allowed = [pid for pid in saved if pid in MASTER_PRESETS]
+        allowed = [pid for pid in saved if pid in all_presets]
     else:
         allowed = all_ids
     items = [
         {"id": pid, "name": pdata.get("name", pid), "enabled": pid in allowed}
-        for pid, pdata in MASTER_PRESETS.items()
+        for pid, pdata in all_presets.items()
     ]
     return {
         "allowed_presets": allowed,
         "items": items,
-        "presets": {pid: MASTER_PRESETS[pid] for pid in allowed},
+        "presets": {pid: all_presets[pid] for pid in allowed},
     }
 
 
 @app.post("/api/bot/presets")
 async def save_bot_presets(body: BotPresetsUpdateRequest) -> dict[str, Any]:
-    allowed = [pid for pid in body.allowed_presets if pid in MASTER_PRESETS]
+    all_presets = presets_manager.get_all_presets()
+    allowed = [pid for pid in body.allowed_presets if pid in all_presets]
     cfg = config_manager.load_config()
     cfg.setdefault("modules", {}).setdefault("telegram_bot", {})["allowed_presets"] = allowed
     config_manager.save_config(cfg)

@@ -284,17 +284,72 @@ export class SettingsController {
       const note = document.getElementById("cfgLanRestartHint");
       if (note) note.textContent = "Нажмите ↻ (Restart) в шапке для применения сетевых настроек.";
     });
-    document.getElementById("btnApplyPort")?.addEventListener("click", async () => {
+    const verifyPortField = async () => {
       const inp = document.getElementById("cfgNetPort");
-      const val = parseInt(inp?.value || "8765", 10);
+      const st = document.getElementById("cfgPortStatus");
+      const btn = document.getElementById("btnApplyPort");
+      const val = parseInt(inp?.value || "", 10);
       if (!Number.isFinite(val) || val < 1024 || val > 65535) {
+        if (st) {
+          st.textContent = "✕ 1024–65535";
+          st.style.color = "var(--border-err, #ff5566)";
+        }
+        if (btn) btn.disabled = true;
+        return { valid: false, available: false, port: val };
+      }
+      if (st) {
+        st.textContent = "Проверка...";
+        st.style.color = "var(--text-muted)";
+      }
+      try {
+        const res = await fetch(`/api/network/check-port?port=${encodeURIComponent(val)}`);
+        if (!res.ok) throw new Error("Check failed");
+        const d = await res.json();
+        if (st) {
+          if (d.current) {
+            st.textContent = "● Активный порт";
+            st.style.color = "var(--slot-a)";
+          } else if (d.available) {
+            st.textContent = "✓ Порт свободен";
+            st.style.color = "var(--ok-color, #4ade80)";
+          } else {
+            st.textContent = `✕ Порт занят`;
+            st.style.color = "var(--border-err, #ff5566)";
+          }
+          st.title = d.reason || "";
+        }
+        if (btn) btn.disabled = !d.valid || !d.available;
+        return d;
+      } catch {
+        if (st) {
+          st.textContent = "";
+        }
+        if (btn) btn.disabled = false;
+        return { valid: true, available: true, port: val };
+      }
+    };
+    const portInp = document.getElementById("cfgNetPort");
+    portInp?.addEventListener("blur", () => verifyPortField());
+    portInp?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        verifyPortField();
+      }
+    });
+    document.getElementById("btnApplyPort")?.addEventListener("click", async () => {
+      const check = await verifyPortField();
+      if (!check.valid) {
         alert("Укажите порт в диапазоне 1024–65535.");
+        return;
+      }
+      if (!check.available) {
+        alert(check.reason || `Порт ${check.port} уже занят другим процессом.`);
         return;
       }
       await this.saveConfig();
       await this.loadNetworkInfo();
       const note = document.getElementById("cfgLanRestartHint");
-      if (note) note.textContent = `Порт ${val} сохранён. Нажмите ↻ (Restart) в шапке для перехода на новый порт.`;
+      if (note) note.textContent = `Порт ${check.port} сохранён. Нажмите ↻ (Restart) в шапке для перехода на новый порт.`;
     });
     document.getElementById("btnRegenPin")?.addEventListener("click", async () => {
       const res = await fetch("/api/network/regenerate-pin", { method: "POST" });
@@ -328,6 +383,7 @@ export class SettingsController {
     });
 
     document.getElementById("btnCheckPkgUpdates").addEventListener("click", () => this.loadPackages(true));
+    window.addEventListener("kaw:presets-changed", () => this.loadBotPresets());
 
     const saveDesktop = async () => {
       const trayEnabled = Boolean(document.getElementById("cfgTrayEnabled")?.checked);

@@ -519,7 +519,9 @@
               <div class="panel-body">
                 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
                   <select id="masterPresetSelect" class="kaw-select" style="min-width:200px"></select>
-                  <input id="masterLabelInput" class="kaw-input" value="Streaming Clean" style="width:140px" title="Метка версии в дереве рендеров" />
+                  <input id="masterLabelInput" class="kaw-input" value="Streaming Clean" style="width:140px" title="Метка версии в дереве рендеров или имя нового пресета" />
+                  <button id="btnSaveMasterPreset" class="menu-default" title="Сохранить текущие параметры рэка (+ VST3) в именованный файл пресета (./presets/)">💾 PRESET</button>
+                  <button id="btnDeleteMasterPreset" class="menu-default" style="display:none;color:var(--border-err,#ff5566);" title="Удалить пользовательский пресет">✕</button>
                   <select id="mBitDepth" class="kaw-select">
                     <option value="24">24-bit WAV</option>
                     <option value="16">16-bit WAV + TPDF Dither</option>
@@ -790,9 +792,10 @@
               <table class="meta-kv-table">
                 <tr>
                   <td>Порт сервера (Web UI &amp; API)</td>
-                  <td style="display:flex;align-items:center;gap:6px;">
+                  <td style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <input id="cfgNetPort" class="kaw-input" type="number" min="1024" max="65535" value="8765" style="width:92px;" title="TCP порт для Web UI и внутреннего API (1024–65535, по умолчанию 8765)" />
                     <button id="btnApplyPort" class="mini-btn">СОХРАНИТЬ ПОРТ</button>
+                    <span id="cfgPortStatus" style="font-size:10px;color:var(--text-muted);"></span>
                   </td>
                 </tr>
                 <tr><td>LAN URL</td><td><code id="cfgLanUrl">--</code></td></tr>
