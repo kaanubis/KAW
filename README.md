@@ -135,7 +135,7 @@ flowchart LR
 ---
 
 ## Documentation
-- [User Guide (RU)](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [API Reference](docs/API_REFERENCE.md) · [Roadmap & Changelog](docs/FEATURES_AND_ROADMAP.md)
+- [CLI & Batch Guide](docs/CLI_GUIDE.md) · [User Guide (RU)](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [API Reference](docs/API_REFERENCE.md) · [Roadmap & Changelog](docs/FEATURES_AND_ROADMAP.md)
 - Localized READMEs: [Українська](docs/README.uk.md) · [Русский](docs/README.ru.md)
 
 ## Author & Open-Source License

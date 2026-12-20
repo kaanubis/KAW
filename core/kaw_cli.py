@@ -504,9 +504,45 @@ def _cmd_info(args: argparse.Namespace) -> int:
         return 1
 
 
+USAGE = """USAGE EXAMPLES (Windows: kaw-cli.bat | Linux: ./kaw-cli.sh):
+
+  1) List built-in and saved ./presets/*.json mastering presets:
+       kaw-cli presets list
+
+  2) Analyze a file or folder (X-Ray) and generate .md report (default):
+       kaw-cli xray "D:/Music/album/" --out "D:/Music/reports/" --report-format md
+
+  3) Batch master using a named preset (or custom ./presets/my.json):
+       kaw-cli master "./media_pool/track.wav" --preset streaming_14 --format mp3_320
+
+  4) Master with manual DSP parameters + VST3 plugin (outside KAW dirs = Disk-Only, no DB writes):
+       kaw-cli master "D:/Raw/demo.wav" --lufs -13.5 --tp -1.0 --hpf 28 --width 1.08 --drive 0.20 --vst3 "./plugins/vst3/DragonflyHallReverb.vst3" --format flac --report-format html
+
+  5) Export report or inspect metadata for an existing DB track by short SHA-256 hash:
+       kaw-cli report 644e63ed --format html --out "./renders/"
+       kaw-cli info 644e63ed
+
+  6) Run a batch command script (on error: logs [ERROR] [module=...] and continues to next line):
+       kaw-cli batch "./my_batch_jobs.txt"
+
+NOTES:
+  - Paths INSIDE KAW directories (BASE_DIR, media_pool, renders, import_dir, export_dir) update catalog.db.
+  - Paths OUTSIDE KAW directories run purely on disk without modifying catalog.db.
+  - Default report format is Markdown (.md); use --report-format json|html or --no-report.
+"""
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="kaw-cli", description="KaAnubis Audio Workbench (KAW) CLI & Batch Processor")
+    p = argparse.ArgumentParser(
+        prog="kaw-cli",
+        description="KaAnubis Audio Workbench (KAW) CLI & Batch Processor",
+        epilog=USAGE,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = p.add_subparsers(dest="command", required=True)
+
+    # usage
+    sub.add_parser("usage", help="Show built-in USAGE examples and directory/DB rules")
 
     # presets
     sp_pr = sub.add_parser("presets", help="List available built-in and saved ./presets/*.json mastering presets")
@@ -552,11 +588,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def dispatch(argv: list[str]) -> int:
+    if not argv or argv[0] in ("usage", "help"):
+        print(USAGE)
+        return 0
     parser = build_parser()
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
         return int(exc.code or 0)
+
+    if args.command == "usage":
+        print(USAGE)
+        return 0
 
     if args.command == "presets":
         for pid, pdata in presets_manager.get_all_presets().items():

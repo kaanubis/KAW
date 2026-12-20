@@ -145,6 +145,7 @@ KAW\
 
 | Документ | Содержание |
 | :--- | :--- |
+| **[docs/CLI_GUIDE.md](CLI_GUIDE.md)** | Пакетная обработка и командная строка (`kaw-cli.bat` / `kaw-cli.sh`), именованные пресеты `./presets/*.json`, отчёты `.md`/`.json`/`.html` и поиск по короткому хешу. |
 | **[docs/USER_GUIDE.md](USER_GUIDE.md)** | Практическое руководство: вкладки, горячие клавиши, Project Explorer, Мастер-рэк + VST3, караоке-субтитры, Beat Grid, Stems/MIDI, LAN Mobile Companion, Telegram-бот, контекстная помощь и системный трей. |
 | **[docs/ARCHITECTURE.md](ARCHITECTURE.md)** | Архитектура «Хаб + Изолированные воркеры (`uv`)», CAS (`SHA-256`) + дерево версий, схема SQLite WAL, очереди CPU/GPU, жизненный цикл процессов и модель безопасности LAN. |
 | **[docs/API_REFERENCE.md](API_REFERENCE.md)** | Полный справочник REST и WebSocket эндпоинтов `app.py`, CLI-контракт воркеров (`w_xray`, `w_master`, `w_stems`, `w_midi`), схемы `kaw_config.json` и `engines_manifest.json`. |
