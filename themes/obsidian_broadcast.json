@@ -1,0 +1,68 @@
+{
+  "name": "Obsidian Broadcast",
+  "description": "Современный мастеринг-пульт для долгих сессий: мягкий контраст, холодный обсидиан, ледяной синий и тёплый янтарь.",
+  "effects": {
+    "crt_scanlines": false,
+    "crt_vignette": false,
+    "phosphor_glow": false
+  },
+  "vars": {
+    "--bg-canvas": "#0E1117",
+    "--bg-panel": "#151A23",
+    "--bg-void": "#080B10",
+    "--border-dim": "#242D3D",
+    "--border-focus": "#E2E8F0",
+    "--border-warn": "#F59E0B",
+    "--border-err": "#F43F5E",
+    "--text-primary": "#E2E8F0",
+    "--text-muted": "#7A879C",
+    "--slot-a": "#38BDF8",
+    "--slot-b": "#FB923C",
+    "--slot-r": "#C084FC",
+    "--status-ok": "#34D399",
+    "--radius": "2px",
+    "--grid-gap": "4px"
+  },
+  "classes": {
+    "menu-default": {
+      "color": "#A3B1C6",
+      "bg": "#181E29",
+      "border": "#283244",
+      "font": "'Segoe UI', Inter, system-ui, sans-serif",
+      "weight": "400",
+      "size": "11px"
+    },
+    "menu-active": {
+      "color": "#38BDF8",
+      "bg": "#0F2436",
+      "border": "#38BDF8",
+      "font": "'Segoe UI', Inter, system-ui, sans-serif",
+      "weight": "600",
+      "size": "11px"
+    },
+    "menu-disabled": {
+      "color": "#3E485B",
+      "bg": "#0A0D12",
+      "border": "#1B212E",
+      "font": "'Segoe UI', Inter, system-ui, sans-serif",
+      "weight": "400",
+      "size": "11px"
+    },
+    "panel-header": {
+      "color": "#DCE4F0",
+      "bg": "#151A23",
+      "border": "#263042",
+      "font": "'JetBrains Mono', Consolas, monospace",
+      "weight": "400",
+      "size": "11px"
+    },
+    "inline-metric": {
+      "color": "#38BDF8",
+      "bg": "#080B10",
+      "border": "#1F2937",
+      "font": "'JetBrains Mono', Consolas, monospace",
+      "weight": "500",
+      "size": "12px"
+    }
+  }
+}

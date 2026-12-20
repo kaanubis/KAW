@@ -1,0 +1,68 @@
+{
+  "name": "Vintage Phosphor CRT",
+  "description": "Доработанный «старый экран»: приглушённый винтажный зелёный фосфор P31, мягкая CRT-виньетка и лёгкие линии развёртки.",
+  "effects": {
+    "crt_scanlines": true,
+    "crt_vignette": true,
+    "phosphor_glow": true
+  },
+  "vars": {
+    "--bg-canvas": "#0B0E0C",
+    "--bg-panel": "#111613",
+    "--bg-void": "#040805",
+    "--border-dim": "#222E26",
+    "--border-focus": "#B8CEBF",
+    "--border-warn": "#C48A3B",
+    "--border-err": "#C9525B",
+    "--text-primary": "#B2C4B7",
+    "--text-muted": "#5E7365",
+    "--slot-a": "#4CA975",
+    "--slot-b": "#C88B42",
+    "--slot-r": "#8AA68E",
+    "--status-ok": "#559E72",
+    "--radius": "0px",
+    "--grid-gap": "3px"
+  },
+  "classes": {
+    "menu-default": {
+      "color": "#879E8E",
+      "bg": "#111613",
+      "border": "#243229",
+      "font": "'IBM Plex Mono', 'JetBrains Mono', Consolas, monospace",
+      "weight": "300",
+      "size": "11px"
+    },
+    "menu-active": {
+      "color": "#58B982",
+      "bg": "#0B1B12",
+      "border": "#4CA975",
+      "font": "'IBM Plex Mono', 'JetBrains Mono', Consolas, monospace",
+      "weight": "400",
+      "size": "11px"
+    },
+    "menu-disabled": {
+      "color": "#334238",
+      "bg": "#040805",
+      "border": "#162019",
+      "font": "'IBM Plex Mono', 'JetBrains Mono', Consolas, monospace",
+      "weight": "300",
+      "size": "11px"
+    },
+    "panel-header": {
+      "color": "#9EB5A5",
+      "bg": "#111613",
+      "border": "#233027",
+      "font": "'IBM Plex Mono', 'JetBrains Mono', Consolas, monospace",
+      "weight": "300",
+      "size": "11px"
+    },
+    "inline-metric": {
+      "color": "#52B37C",
+      "bg": "#040805",
+      "border": "#1B2920",
+      "font": "'IBM Plex Mono', 'JetBrains Mono', Consolas, monospace",
+      "weight": "400",
+      "size": "12px"
+    }
+  }
+}

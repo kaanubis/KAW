@@ -1,0 +1,224 @@
+/* KAW Mobile Companion Mode (<= 720px or /?mode=mobile) */
+
+.mobile-shell {
+  display: none;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+body.is-mobile-mode .kaw-shell {
+  display: none !important;
+}
+
+body.is-mobile-mode .mobile-shell {
+  display: flex !important;
+}
+
+/* Prevent desktop FOUC before JS runs on phones */
+@media (max-width: 720px) {
+  body:not(.force-desktop) .kaw-shell {
+    display: none;
+  }
+  body:not(.force-desktop) .mobile-shell {
+    display: flex;
+  }
+}
+
+.mob-skip-btn {
+  min-width: 52px;
+  min-height: 44px;
+  font-size: 13px;
+  border-radius: 6px;
+  touch-action: manipulation;
+}
+.mob-play-btn,
+.mob-big-btn,
+.mob-nav-btn,
+#mobFltAudio,
+#mobFltReport,
+#mobFltLyrics,
+#mobBtnDesktop,
+#mobBtnTheme,
+#mobBtnLyricsAutoScroll {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+#mobSeekRange {
+  height: 32px;
+  touch-action: manipulation;
+}
+.mob-nav {
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+
+.mob-header {
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--slot-a);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mob-title {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--slot-a);
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mob-job-banner {
+  display: none;
+  background: color-mix(in srgb, var(--slot-b) 16%, transparent);
+  border-bottom: 1px solid var(--border-warn);
+  color: var(--border-warn);
+  padding: 6px 12px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.mob-job-banner.visible {
+  display: block;
+}
+
+.mob-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mob-screen {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mob-screen.active {
+  display: flex;
+}
+
+.mob-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-dim);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mob-track-item {
+  background: var(--bg-void);
+  border: 1px solid var(--border-dim);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mob-track-item.is-branch {
+  margin-left: 14px;
+  border-left: 2px solid var(--slot-b);
+}
+
+.mob-track-item.selected {
+  border-color: var(--slot-a);
+}
+
+.mob-big-btn {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 14px;
+}
+
+.mob-play-btn {
+  min-height: 60px;
+  min-width: 110px;
+  font-size: 24px;
+}
+
+.mob-lyrics-reader {
+  background: var(--bg-void);
+  border: 1px solid var(--border-dim);
+  padding: 14px;
+  font-family: 'Segoe UI', Cambria, Arial, sans-serif;
+  font-size: 18px;
+  line-height: 1.65;
+  user-select: text;
+}
+
+.mob-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.mob-kpi {
+  background: var(--bg-void);
+  border: 1px solid var(--border-dim);
+  padding: 8px;
+}
+
+.mob-kpi .lbl {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.mob-kpi .val {
+  font-size: 16px;
+  color: var(--slot-a);
+  margin-top: 2px;
+}
+
+.mob-nav {
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border-dim);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  flex-shrink: 0;
+}
+
+.mob-nav-btn {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-top: 2px solid transparent;
+  padding: 10px 4px;
+  font-family: var(--cls-menu-default-font);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.mob-nav-btn.active {
+  color: var(--slot-a);
+  border-top-color: var(--slot-a);
+  background: color-mix(in srgb, var(--slot-a) 7%, transparent);
+}
+
+/* Desktop Remote Monitor Banner (Control Lease) */
+.control-lease-banner {
+  display: none;
+  background: color-mix(in srgb, var(--slot-b) 14%, transparent);
+  border: 1px solid var(--border-warn);
+  color: var(--border-warn);
+  padding: 5px 10px;
+  font-size: 11px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.control-lease-banner.visible {
+  display: flex;
+}

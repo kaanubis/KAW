@@ -1,0 +1,86 @@
+{
+  "xray_librosa_010": {
+    "category": "xray",
+    "version": "1.0.1",
+    "hardware": "CPU",
+    "python": "3.12",
+    "packages": [
+      "librosa",
+      "scipy",
+      "soundfile",
+      "pyloudnorm",
+      "matplotlib",
+      "numpy"
+    ],
+    "extra_args": []
+  },
+  "master_pedalboard_v1": {
+    "category": "master",
+    "version": "0.9.x",
+    "hardware": "CPU",
+    "python": "3.12",
+    "packages": [
+      "pedalboard",
+      "scipy",
+      "soundfile",
+      "pyloudnorm",
+      "numpy"
+    ],
+    "extra_args": []
+  },
+  "stems_demucs_v4": {
+    "category": "stems",
+    "version": "4.0.1",
+    "hardware": "CUDA",
+    "python": "3.11",
+    "packages": [
+      "torch",
+      "torchaudio",
+      "demucs",
+      "soundfile"
+    ],
+    "extra_args": [
+      "--extra-index-url",
+      "https://download.pytorch.org/whl/cu121"
+    ]
+  },
+  "stems_roformer_gpu": {
+    "category": "stems",
+    "version": "bs-roformer",
+    "hardware": "CUDA",
+    "python": "3.11",
+    "packages": [
+      "torch",
+      "torchaudio",
+      "audio-separator[gpu]",
+      "onnxruntime-gpu"
+    ],
+    "extra_args": [
+      "--extra-index-url",
+      "https://download.pytorch.org/whl/cu121"
+    ]
+  },
+  "midi_basic_pitch": {
+    "category": "midi",
+    "version": "0.4.x",
+    "hardware": "CPU",
+    "python": "3.11",
+    "packages": [
+      "basic-pitch",
+      "pretty_midi",
+      "soundfile"
+    ],
+    "extra_args": []
+  },
+  "bot_telegram": {
+    "category": "integration",
+    "version": "aiogram-3.x",
+    "hardware": "CPU",
+    "python": "3.12",
+    "packages": [
+      "aiogram>=3.10,<4.0",
+      "httpx>=0.27"
+    ],
+    "extra_args": []
+  }
+}

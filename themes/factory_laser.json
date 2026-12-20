@@ -1,0 +1,68 @@
+{
+  "name": "Factory Laser",
+  "description": "Заводской эталон (Read-Only): глубокий графит, #000000 экраны, 1px лазерные контуры, 0px радиусы.",
+  "effects": {
+    "crt_scanlines": false,
+    "crt_vignette": false,
+    "phosphor_glow": false
+  },
+  "vars": {
+    "--bg-canvas": "#111318",
+    "--bg-panel": "#161920",
+    "--bg-void": "#000000",
+    "--border-dim": "#262C38",
+    "--border-focus": "#E2E8F0",
+    "--border-warn": "#D99B26",
+    "--border-err": "#E04F5F",
+    "--text-primary": "#D8E0EC",
+    "--text-muted": "#6E788A",
+    "--slot-a": "#00E5FF",
+    "--slot-b": "#D99B26",
+    "--slot-r": "#B388FF",
+    "--status-ok": "#2DD4BF",
+    "--radius": "0px",
+    "--grid-gap": "3px"
+  },
+  "classes": {
+    "menu-default": {
+      "color": "#9AA6BA",
+      "bg": "#161920",
+      "border": "#2B3240",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "300",
+      "size": "11px"
+    },
+    "menu-active": {
+      "color": "#00E5FF",
+      "bg": "#0A1C24",
+      "border": "#00E5FF",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "400",
+      "size": "11px"
+    },
+    "menu-disabled": {
+      "color": "#3C4352",
+      "bg": "#000000",
+      "border": "#1B1F27",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "300",
+      "size": "11px"
+    },
+    "panel-header": {
+      "color": "#C5D0E0",
+      "bg": "#161920",
+      "border": "#2A313E",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "300",
+      "size": "11px"
+    },
+    "inline-metric": {
+      "color": "#00E5FF",
+      "bg": "#000000",
+      "border": "#222936",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "400",
+      "size": "12px"
+    }
+  }
+}

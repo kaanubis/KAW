@@ -1,0 +1,71 @@
+{
+  "name": "Studio Daylight",
+  "description": "Светлая студийная тема (WCAG AA) с тёмно-графитовыми экранами осциллографов и спектрограмм.",
+  "color_scheme": "light",
+  "effects": {
+    "crt_scanlines": false,
+    "crt_vignette": false,
+    "phosphor_glow": false
+  },
+  "vars": {
+    "--bg-canvas": "#E9EDF2",
+    "--bg-panel": "#F7F9FC",
+    "--bg-void": "#FFFFFF",
+    "--scope-bg": "#111827",
+    "--code-bg": "#EEF2F7",
+    "--border-dim": "#CBD5E1",
+    "--border-focus": "#0F172A",
+    "--border-warn": "#B45309",
+    "--border-err": "#DC2626",
+    "--text-primary": "#0F172A",
+    "--text-muted": "#475569",
+    "--slot-a": "#0284C7",
+    "--slot-b": "#B45309",
+    "--slot-r": "#7C3AED",
+    "--status-ok": "#0F766E",
+    "--radius": "2px",
+    "--grid-gap": "4px"
+  },
+  "classes": {
+    "menu-default": {
+      "color": "#334155",
+      "bg": "#F1F5F9",
+      "border": "#CBD5E1",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "400",
+      "size": "11px"
+    },
+    "menu-active": {
+      "color": "#0284C7",
+      "bg": "#E0F2FE",
+      "border": "#0284C7",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "500",
+      "size": "11px"
+    },
+    "menu-disabled": {
+      "color": "#94A3B8",
+      "bg": "#F8FAFC",
+      "border": "#E2E8F0",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "400",
+      "size": "11px"
+    },
+    "panel-header": {
+      "color": "#0F172A",
+      "bg": "#E2E8F0",
+      "border": "#CBD5E1",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "500",
+      "size": "11px"
+    },
+    "inline-metric": {
+      "color": "#0F172A",
+      "bg": "#FFFFFF",
+      "border": "#CBD5E1",
+      "font": "'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace",
+      "weight": "400",
+      "size": "11px"
+    }
+  }
+}

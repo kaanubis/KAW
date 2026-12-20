@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>KaAnubis Audio Workbench (KAW)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2305070A'/%3E%3Crect x='2' y='2' width='28' height='28' fill='none' stroke='%2300E5FF' stroke-width='2'/%3E%3Crect x='7' y='11' width='3' height='10' fill='%2300E5FF'/%3E%3Crect x='14' y='6' width='4' height='20' fill='%2300E5FF'/%3E%3Crect x='22' y='10' width='3' height='12' fill='%2300E5FF'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/css/kaw.css?v=5" />
+  <link rel="stylesheet" href="/static/css/mobile.css?v=5" />
+</head>
+<body>
+  <div id="dropOverlay" class="drop-overlay">[ DROP AUDIO FILE TO IMPORT INTO CAS MEDIA POOL ]</div>
+
+  <!-- MOBILE COMPANION SHELL (<= 720px or /?mode=mobile) -->
+  <div id="mobileShell" class="mobile-shell">
+    <header class="mob-header">
+      <span class="mob-title">KAW // MOBILE</span>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="mobBtnTheme" class="menu-default" style="padding:4px 9px;font-size:12px;" title="Сменить тему">◐</button>
+        <button id="mobBtnDesktop" class="menu-default" style="padding:4px 8px;font-size:10px;">DESKTOP</button>
+      </div>
+    </header>
+    <div id="mobJobBanner" class="mob-job-banner"></div>
+
+    <main class="mob-content">
+      <section id="mob-library" class="mob-screen active">
+        <input id="mobSearch" class="kaw-input" style="padding:10px;font-size:14px;" placeholder="Поиск трека или рендера..." />
+        <div style="display:flex;gap:6px;">
+          <button id="mobFltAudio" class="menu-active" style="flex:1;padding:6px 4px;font-size:11px;">♪ АУДИО</button>
+          <button id="mobFltReport" class="menu-active" style="flex:1;padding:6px 4px;font-size:11px;">📊 ОТЧЁТЫ</button>
+          <button id="mobFltLyrics" class="menu-active" style="flex:1;padding:6px 4px;font-size:11px;">📝 ЛИРИКС</button>
+        </div>
+        <div id="mobLibraryList" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </section>
+
+      <section id="mob-player" class="mob-screen">
+        <div class="mob-card" style="text-align:center;gap:12px;">
+          <div id="mobNowPlaying" style="font-size:15px;font-weight:500;word-break:break-word;">Выберите трек</div>
+          <input id="mobSeekRange" type="range" min="0" max="1000" value="0" style="width:100%;" />
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);">
+            <span id="mobTimeCur">00:00</span>
+            <span id="mobTimeDur">00:00</span>
+          </div>
+          <div style="display:flex;justify-content:center;align-items:center;gap:14px;">
+            <button id="mobBtnBack10" class="menu-default mob-skip-btn">-10s</button>
+            <button id="mobBtnPlay" class="menu-default mob-play-btn">▶</button>
+            <button id="mobBtnFwd10" class="menu-default mob-skip-btn">+10s</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button id="mobBtnSlotA" class="menu-active mob-big-btn">SLOT A</button>
+            <button id="mobBtnSlotB" class="menu-default mob-big-btn">SLOT B</button>
+          </div>
+          <button id="mobBtnLufs" class="menu-active mob-big-btn">⚖ LUFS MATCH: ON</button>
+        </div>
+      </section>
+
+      <section id="mob-lyrics" class="mob-screen">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);">
+          <span>ШРИФТ:</span>
+          <input id="mobLyricsSize" type="range" min="14" max="30" value="18" style="flex:1;" />
+          <button id="mobBtnLyricsAutoScroll" class="menu-active" style="padding:4px 8px;font-size:10px;flex-shrink:0;">AUTO-SCROLL: ON</button>
+        </div>
+        <div id="mobLyricsReader" class="mob-lyrics-reader"></div>
+      </section>
+
+      <section id="mob-reports" class="mob-screen">
+        <div id="mobReportBody" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </section>
+    </main>
+
+    <nav class="mob-nav">
+      <button class="mob-nav-btn active" data-screen="library">БИБЛИОТЕКА</button>
+      <button class="mob-nav-btn" data-screen="player">ПЛЕЕР</button>
+      <button class="mob-nav-btn" data-screen="lyrics">ЛИРИКА</button>
+      <button class="mob-nav-btn" data-screen="reports">ОТЧЁТЫ</button>
+    </nav>
+  </div>
+
+  <div class="kaw-shell">
+    <!-- REMOTE CONTROL LEASE BANNER (MONITOR READ-ONLY) -->
+    <div id="controlLeaseBanner" class="control-lease-banner">
+      <span id="controlLeaseText">РЕЖИМ НАБЛЮДАТЕЛЯ (MONITOR): управление у другого клиента.</span>
+      <button id="btnClaimControl" class="menu-active warn-active" style="padding:2px 8px;font-size:10px;">ВЗЯТЬ УПРАВЛЕНИЕ</button>
+    </div>
+    <!-- COMPACT GLOBAL TOP NAVIGATION & PROMINENT ICON TRANSPORT -->
+    <div class="kaw-sticky-top">
+      <div class="transport-bar">
+        <div class="kaw-tab-bar">
+          <button class="menu-default tab-nav-btn" data-tab="library" data-i18n="tab.library">БИБЛИОТЕКА</button>
+          <button class="menu-active tab-nav-btn" data-tab="studio" data-i18n="tab.studio">СТУДИЯ</button>
+          <button class="menu-default tab-nav-btn" data-tab="settings" data-i18n="tab.settings">НАСТРОЙКИ</button>
+          <button id="tabBtnReport" class="menu-default tab-nav-btn" data-tab="report" data-i18n="tab.report" style="display:none;">📊 ОТЧЁТ</button>
+          <button id="tabBtnTelegram" class="menu-default tab-nav-btn" data-tab="telegram" style="display:none;">
+            TELEGRAM<span id="tgStatusDot" class="tg-dot" title="IDLE"></span>
+          </button>
+        </div>
+
+        <!-- MAIN PLAYBACK INSTRUMENT (VISUAL FOCUS, ICONS) -->
+        <div class="transport-core">
+          <button id="btnPlay" class="menu-default icon-btn" title="Play / Pause (Space)">▶</button>
+          <button id="btnStop" class="menu-default icon-btn" title="Stop">■</button>
+          <button id="btnLoop" class="menu-default icon-btn" title="Зациклить выделенный фрагмент (L)">↻</button>
+          <span class="inline-metric" id="timeDisplay" style="font-size:13px;font-weight:500;">00:00.000</span>
+          <span class="tc-sep"></span>
+          <button id="btnSlotA" class="menu-active icon-btn" title="Слот A — Источник (Tab)">A</button>
+          <button id="btnSlotB" class="menu-default icon-btn" title="Слот B — Рендер (Tab)">B</button>
+          <button id="btnSlotR" class="menu-default icon-btn" title="Слот R — Референс">R</button>
+          <button id="btnLoudnessMatch" class="menu-active icon-btn" title="Loudness Match (автовыравнивание громкости A/B/R): ON">⚖</button>
+          <span class="tc-sep"></span>
+          <span title="Громкость мониторинга" style="font-size:12px;color:var(--text-muted);">🔊</span>
+          <input id="monVol" type="range" min="0" max="1" step="0.01" value="0.85" style="width:68px" title="Громкость мониторинга" />
+          <button id="btnDim" class="menu-default icon-btn" title="DIM: приглушить мониторинг на -18 дБ (D)">🔇</button>
+        </div>
+
+        <div class="transport-group">
+          <div class="theme-popover-wrap">
+            <button id="btnQuickTheme" class="menu-default icon-btn" title="Выбор цветовой темы">◐</button>
+            <div id="themePopover" class="theme-popover"></div>
+          </div>
+          <button id="btnRestart" class="menu-default icon-btn" title="Перезапустить сервер KAW и обновить окно с очисткой кэша">↻</button>
+          <button id="btnShutdown" class="menu-default" style="padding:3px 6px;font-size:10px;" title="Остановить локальный сервер KAW">OFF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- FULLSCREEN TAB 1: БИБЛИОТЕКА                             -->
+    <!-- ======================================================== -->
+    <div id="tab-library" class="tab-view">
+      <div class="library-strip" style="justify-content:space-between;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:10px;">
+          <input id="fileInput" type="file" accept=".wav,.mp3,.flac,.ogg,.m4a,.aac,.aiff,.opus" hidden />
+          <button id="btnImport" class="menu-active" data-i18n="lib.import_btn" title="Импортировать аудиофайл в CAS Media Pool">+ ИМПОРТ АУДИО</button>
+          <span class="inline-metric"><span class="lbl">MEDIA POOL:</span> <span id="lblMediaPoolPath">--</span></span>
+          <button id="btnOpenMediaPool" class="mini-btn">ОТКРЫТЬ ПАПКУ</button>
+          <span class="inline-metric slot-b"><span class="lbl">RENDERS:</span> <span id="lblRendersPath">--</span></span>
+          <button id="btnOpenRendersDir" class="mini-btn">ОТКРЫТЬ ПАПКУ</button>
+        </div>
+      </div>
+
+      <div class="library-grid">
+        <div class="side-card">
+          <div class="side-card-header">
+            <span>ДЕРЕВО БИБЛИОТЕКИ И ВЕТВИ РЕНДЕРОВ</span>
+            <span id="libraryCount" style="color:var(--slot-a)">0</span>
+          </div>
+          <div class="side-card-body">
+            <div style="display:flex;gap:4px;align-items:center;">
+              <input id="librarySearch" class="kaw-input" style="flex:1;" placeholder="Поиск трека / проекта / SHA-256..." />
+              <select id="libSortSelect" class="kaw-select" style="font-size:10px;padding:3px 5px;" title="Сортировка проектов">
+                <option value="date_desc">Дата ↓</option>
+                <option value="date_asc">Дата ↑</option>
+                <option value="name_asc">Имя А–Я</option>
+                <option value="name_desc">Имя Я–А</option>
+              </select>
+              <button id="btnLibToggleAll" class="menu-default" style="padding:2px 6px;font-size:10px;flex-shrink:0;" title="Развернуть / свернуть все проекты">▾ ВСЕ</button>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+              <button id="libFltAudio" class="menu-active" style="padding:2px 7px;font-size:10px;">♪ АУДИО</button>
+              <button id="libFltReport" class="menu-active" style="padding:2px 7px;font-size:10px;">📊 ОТЧЁТЫ</button>
+              <button id="libFltLyrics" class="menu-active" style="padding:2px 7px;font-size:10px;">📝 ЛИРИКС</button>
+              <span style="border-left:1px solid var(--border-dim);height:14px;margin:0 2px;"></span>
+              <button id="libProjVersions" class="menu-default" style="padding:2px 7px;font-size:10px;" title="Только проекты с версиями/рендерами">🎚 С версиями</button>
+              <button id="libProjLyrics" class="menu-default" style="padding:2px 7px;font-size:10px;" title="Только проекты с текстом/субтитрами">📝 Со словами</button>
+              <button id="libProjTg" class="menu-default" style="padding:2px 7px;font-size:10px;" title="Только треки, импортированные из Telegram">✈ Из ТГ</button>
+            </div>
+            <div id="libraryTree" class="tree-list">
+              <div style="color:var(--text-muted);font-size:11px;padding:8px;">Перетащите аудиофайл в окно или нажмите [+ IMPORT].</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="side-card">
+          <div class="side-card-header">
+            <span>МЕТАДАННЫЕ ВЕРСИИ, РЕДАКТОР ТЕГОВ И ЭКСПОРТ</span>
+            <div style="display:flex;gap:4px;">
+              <button id="btnRevealSelectedFile" class="mini-btn" title="Показать файл в Проводнике Windows">В ПРОВОДНИКЕ</button>
+              <button id="btnRunXraySide" class="mini-btn a-on" title="Запустить/обновить X-Ray анализ и спектрограмму">RUN X-RAY</button>
+            </div>
+          </div>
+          <div class="side-card-body">
+            <div id="xrayProgressBar" style="display:none;font-size:10px;color:var(--border-warn);background:var(--bg-void);border:1px solid var(--border-warn);padding:4px 6px;"></div>
+
+            <!-- Technical & X-Ray Readout -->
+            <table class="meta-kv-table" id="fileMetaTable">
+              <tr><td>File</td><td>--</td></tr>
+              <tr><td>Path</td><td>--</td></tr>
+              <tr><td>Format</td><td>--</td></tr>
+              <tr><td>LUFS / TP</td><td>--</td></tr>
+            </table>
+
+            <!-- Editable Metadata Form for Selected Track / Render -->
+            <div style="border-top:1px solid var(--border-dim);padding-top:5px;display:flex;flex-direction:column;gap:4px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:10px;color:var(--slot-a);text-transform:uppercase;letter-spacing:0.08em;">РЕДАКТОР МЕТАДАННЫХ (ВШИВАЕТСЯ ПРИ ЭКСПОРТЕ)</span>
+                <span id="metaEditStatus" style="font-size:10px;color:var(--status-ok);"></span>
+              </div>
+              <table class="meta-kv-table">
+                <tr><td>Name (UI)</td><td><input id="edDisplayName" class="kaw-input" style="width:100%" /></td></tr>
+                <tr><td>Project</td><td><input id="edProjectGroup" class="kaw-input" style="width:100%" /></td></tr>
+                <tr><td>Tag Title</td><td><input id="edTagTitle" class="kaw-input" style="width:100%" /></td></tr>
+                <tr><td>Tag Artist</td><td><input id="edTagArtist" class="kaw-input" style="width:100%" /></td></tr>
+                <tr><td>Tag Album</td><td><input id="edTagAlbum" class="kaw-input" style="width:100%" /></td></tr>
+                <tr><td>Genre / Year</td><td style="display:flex;gap:4px;"><input id="edTagGenre" class="kaw-input" placeholder="Genre" style="flex:1" /><input id="edTagDate" class="kaw-input" placeholder="2026" style="width:65px" /></td></tr>
+                <tr><td>Comment</td><td><input id="edTagComment" class="kaw-input" style="width:100%" /></td></tr>
+              </table>
+              <div>
+                <button id="btnSaveAssetMeta" class="menu-active" style="padding:3px 10px;font-size:10px;">СОХРАНИТЬ МЕТАДАННЫЕ</button>
+              </div>
+            </div>
+
+            <div id="fileVerdictBox" class="verdict-box" style="display:none;"></div>
+
+            <!-- Obvious Audio Version Export Panel -->
+            <div style="border-top:1px solid var(--border-dim);padding-top:6px;display:flex;flex-direction:column;gap:5px;">
+              <div class="report-bar">
+                <span style="font-size:10px;color:var(--slot-b);text-transform:uppercase;letter-spacing:0.08em;">ЭКСПОРТ ВЕРСИИ:</span>
+                <button class="menu-active lib-export-btn" data-fmt="wav24" style="padding:2px 7px;font-size:10px;">WAV 24</button>
+                <button class="menu-default lib-export-btn" data-fmt="wav16" style="padding:2px 7px;font-size:10px;">WAV 16+TPDF</button>
+                <button class="menu-default lib-export-btn" data-fmt="flac" style="padding:2px 7px;font-size:10px;">FLAC</button>
+                <button class="menu-default lib-export-btn" data-fmt="mp3_320" style="padding:2px 7px;font-size:10px;">MP3 320K</button>
+              </div>
+              <div class="report-bar">
+                <span style="font-size:10px;color:var(--text-muted);text-transform:uppercase;">В ПАПКУ EXPORT DIR:</span>
+                <select id="libSaveDiskFmt" class="kaw-select" style="font-size:10px;padding:2px 4px;">
+                  <option value="wav24">WAV 24-bit</option>
+                  <option value="wav16">WAV 16-bit + TPDF</option>
+                  <option value="flac">FLAC</option>
+                  <option value="mp3_320" selected>MP3 320k</option>
+                </select>
+                <button id="btnLibSaveToDisk" class="menu-default" style="padding:2px 8px;font-size:10px;">СОХРАНИТЬ НА ДИСК</button>
+                <span id="libExportDiskMsg" style="font-size:10px;color:var(--status-ok);"></span>
+              </div>
+            </div>
+
+            <!-- Report Export Panel -->
+            <div class="report-bar" style="padding-top:5px;border-top:1px solid var(--border-dim);">
+              <span style="font-size:10px;color:var(--text-muted);text-transform:uppercase;">ЭКСПОРТ ОТЧЁТА:</span>
+              <button class="menu-default report-dl-btn" data-fmt="md" style="padding:2px 8px;font-size:10px;">.MD</button>
+              <button class="menu-default report-dl-btn" data-fmt="json" style="padding:2px 8px;font-size:10px;">.JSON</button>
+              <button class="menu-default report-dl-btn" data-fmt="html" style="padding:2px 8px;font-size:10px;">.HTML</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- FULLSCREEN TAB 2: СТУДИЯ                                 -->
+    <!-- ======================================================== -->
+    <div id="tab-studio" class="tab-view active">
+      <!-- STUDIO TOOLBAR: EXPLORER TOGGLE + ADAPTIVE A/B/R SLOTS -->
+      <div class="library-strip" style="flex-wrap:nowrap;gap:6px;">
+        <button id="btnToggleExplorer" class="menu-default" style="flex-shrink:0;" title="Выдвинуть одноколоночный файловый менеджер проекта (F2 / Ctrl+B)">EXPLORER [F2]</button>
+        <button id="btnStudioCols" class="menu-default" style="flex-shrink:0;" title="Переключить сетку Студии: 1 колонка / 2 колонки (для широких экранов)">1 COL</button>
+        <div class="slots-flex-row">
+          <div id="slotWrapA" class="slot-picker is-empty">
+            <span class="lbl">A:</span>
+            <select id="selectSlotA" title="Слот A — Источник"></select>
+          </div>
+          <div id="slotWrapB" class="slot-picker slot-b is-empty">
+            <span class="lbl">B:</span>
+            <select id="selectSlotB" title="Слот B — Рендер / Сравнение"></select>
+          </div>
+          <div id="slotWrapR" class="slot-picker slot-r is-empty">
+            <span class="lbl">R:</span>
+            <select id="selectSlotR" title="Слот R — Референс"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPACT AUDIT FILTERS & TELEMETRY STRIP -->
+      <div class="library-strip" style="padding:3px 8px;">
+        <div style="display:inline-flex;gap:3px;align-items:center;">
+          <button class="menu-default audit-btn" data-filter="sub" title="НЧ (<250 Гц)">SUB</button>
+          <button class="menu-default audit-btn" data-filter="mid" title="Середина (250-3500 Гц)">MID</button>
+          <button class="menu-default audit-btn" data-filter="high" title="ВЧ (>3500 Гц)">HIGH</button>
+          <button id="btnMono" class="menu-default" title="Моно-проверка фазы (M)">MONO</button>
+        </div>
+        <span class="inline-metric" id="metaSR"><span class="lbl">SR:</span> --</span>
+        <span class="inline-metric" id="metaDur"><span class="lbl">DUR:</span> --</span>
+        <span class="inline-metric ok" id="metaGainComp"><span class="lbl">COMP:</span> 0.0 dB</span>
+        <span class="inline-metric" id="metaHash" style="margin-left:auto"><span class="lbl">SHA:</span> --</span>
+      </div>
+
+      <!-- STUDIO WORKSPACE: EXPLORER (LEFT) + LYRICS DOCK LEFT + MAIN INSTRUMENTS + LYRICS DOCK RIGHT -->
+      <div class="studio-body-wrap">
+        <aside id="studioExplorerDrawer" class="studio-explorer" tabindex="0">
+          <div class="side-card-header">
+            <span>PROJECT EXPLORER</span>
+            <button id="btnCloseExplorer" class="mini-btn">×</button>
+          </div>
+          <div id="explorerPathLabel" class="explorer-path">/PROJECTS</div>
+          <div id="explorerList" class="explorer-list"></div>
+          <div class="explorer-hint">
+            ↑↓ MOVE · ENTER: OPEN/A · SHIFT+ENTER: B · BKSP: UP · ESC: UNFOCUS
+          </div>
+        </aside>
+
+        <aside id="studioLyricsDockLeft" class="studio-lyrics-dock"></aside>
+        <aside id="studioHelpDockLeft" class="studio-help-dock"></aside>
+
+        <div class="kaw-main">
+          <!-- MASTER WAVEFORM TIMELINE (ONLY IN STUDIO) -->
+          <div class="master-timeline-box">
+            <div class="timeline-meta-row">
+              <span>MASTER WAVEFORM TIMELINE // CLICK: SEEK · SHIFT+DRAG: LOOP · ALT+DRAG: PAN · WHEEL: ZOOM</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span id="loopRangeLabel">LOOP: FULL</span>
+                <button id="btnZoomReset" class="menu-default" style="padding:1px 6px;font-size:10px;">ZOOM 1X</button>
+                <button id="btnClearLoop" class="menu-default" style="padding:1px 6px;font-size:10px;">CLR LOOP</button>
+              </div>
+            </div>
+            <div class="scope-screen" style="height:84px;">
+              <canvas id="masterTimelineCanvas" tabindex="0"></canvas>
+            </div>
+          </div>
+
+          <div class="panels-stack">
+            <!-- PANEL 01 -->
+            <section class="kaw-panel" data-panel="p01" tabindex="0">
+              <div class="panel-header">
+                <div class="panel-header-left">
+                  <span class="panel-toggle-glyph">-</span>
+                  <span data-i18n="panel.p01">PANEL 01: A/B ВОЛНЫ И СПЕКТРОГРАММА</span>
+                </div>
+                <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                  <button id="btnDualModeOverlay" class="menu-active" style="padding:1px 6px;font-size:10px;">WAVE OVERLAY</button>
+                  <button id="btnDualModeSplit" class="menu-default" style="padding:1px 6px;font-size:10px;">WAVE SPLIT</button>
+                  <button id="btnDualModeSpecA" class="menu-default" style="padding:1px 6px;font-size:10px;">SPEC A</button>
+                  <button id="btnDualModeSpecSplit" class="menu-default" style="padding:1px 6px;font-size:10px;">SPLIT SPEC A/B</button>
+                  <span class="panel-status-pill" id="p01Status">SYNC READY</span>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="scope-screen" style="height:175px;">
+                  <canvas id="dualWaveCanvas" tabindex="0"></canvas>
+                </div>
+              </div>
+            </section>
+
+            <!-- PANEL 02 -->
+            <section class="kaw-panel is-focused" data-panel="p02" tabindex="0">
+              <div class="panel-header">
+                <div class="panel-header-left">
+                  <span class="panel-toggle-glyph">-</span>
+                  <span data-i18n="panel.p02">PANEL 02: AUDIO X-RAY (СПЕКТР, ФАЗА, ГОНИОМЕТР)</span>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span class="inline-metric" id="xrayLufsA"><span class="lbl">A LUFS:</span> --</span>
+                  <span class="inline-metric slot-b" id="xrayLufsB"><span class="lbl">B LUFS:</span> --</span>
+                  <span class="inline-metric ok" id="xrayCorr"><span class="lbl">PHASE:</span> +0.00</span>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="xray-grid">
+                  <div class="sub-block">
+                    <div class="sub-title">
+                      <span>6-BAND ENERGY ANALYZER (LIVE)</span>
+                      <span>SUB · BASS · LMID · HMID · PRES · AIR</span>
+                    </div>
+                    <div class="scope-screen" style="height:140px;border:none;">
+                      <canvas id="bandsCanvas"></canvas>
+                    </div>
+                  </div>
+                  <div class="sub-block">
+                    <div class="sub-title">
+                      <span>GONIOMETER</span>
+                      <span id="stereoModeTag">STEREO</span>
+                    </div>
+                    <div class="scope-screen" style="height:140px;border:none;">
+                      <canvas id="goniometerCanvas"></canvas>
+                    </div>
+                  </div>
+                  <div class="sub-block">
+                    <div class="sub-title">
+                      <span>PHASE CORRELATION &amp; DYNAMICS</span>
+                      <span>-1.0 ... +1.0</span>
+                    </div>
+                    <div class="scope-screen" style="height:140px;border:none;">
+                      <canvas id="corrCanvas"></canvas>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- PANEL 03 -->
+            <section class="kaw-panel is-collapsed" data-panel="p03" data-engine-cat="stems" tabindex="0">
+              <div class="panel-header">
+                <div class="panel-header-left">
+                  <span class="panel-toggle-glyph">+</span>
+                  <span data-i18n="panel.p03">PANEL 03: СТЕМЫ И MIDI (GPU)</span>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span class="inline-metric" id="midiNotesCount" style="font-size:10px;">NO MIDI</span>
+                  <span class="panel-status-pill" id="p03Status">NO STEMS</span>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                  <button id="btnRunDemucs" class="menu-disabled" disabled>RUN DEMUCS V4 (CUDA)</button>
+                  <button id="btnRunRoformer" class="menu-disabled" disabled>RUN BS-ROFORMER (CUDA)</button>
+                  <button id="btnPlayStems" class="menu-default">▶ PLAY STEMS</button>
+                  <span style="border-left:1px solid var(--border-dim);height:16px;"></span>
+                  <select id="midiSourceSelect" class="kaw-select" style="min-width:150px;">
+                    <option value="full_mix">Full Mix (Slot A)</option>
+                  </select>
+                  <button id="btnRunMidi" class="menu-disabled" disabled>EXTRACT MIDI</button>
+                  <a id="btnDownloadMidi" class="menu-active" href="#" style="display:none;text-decoration:none;padding:3px 8px;font-size:10px;">↓ EXPORT .MID</a>
+                </div>
+                <div id="stemsMixerList" style="display:flex;flex-direction:column;gap:3px;"></div>
+                <div class="scope-screen" style="height:110px;">
+                  <canvas id="pianoRollCanvas"></canvas>
+                </div>
+              </div>
+            </section>
+
+            <!-- PANEL 04 -->
+            <section class="kaw-panel" data-panel="p04" tabindex="0">
+              <div class="panel-header">
+                <div class="panel-header-left">
+                  <span class="panel-toggle-glyph">-</span>
+                  <span data-i18n="panel.p04">PANEL 04: ЛИРИКА, СУБТИТРЫ И КАРАОКЕ</span>
+                </div>
+                <span class="panel-status-pill ok" id="lyricsSaveStatus">SYNCED</span>
+              </div>
+              <div class="panel-body">
+                <div class="lyrics-toolbar">
+                  <select id="lyricsFont" class="kaw-select">
+                    <option value="'Segoe UI', sans-serif">Segoe UI (Sans)</option>
+                    <option value="Cambria, serif">Cambria (Serif)</option>
+                    <option value="'Times New Roman', serif">Times New Roman (Serif)</option>
+                    <option value="Calibri, sans-serif">Calibri (Sans)</option>
+                    <option value="Arial, sans-serif">Arial (Sans)</option>
+                    <option value="Tahoma, sans-serif">Tahoma (Sans)</option>
+                    <option value="Bahnschrift, sans-serif">Bahnschrift (Geo)</option>
+                    <option value="Consolas, monospace">Consolas (Mono)</option>
+                  </select>
+                  <label class="vol-wrap">SIZE
+                    <input id="lyricsSize" type="range" min="12" max="32" value="16" style="width:80px" />
+                    <span id="lyricsSizeVal">16px</span>
+                  </label>
+                  <label class="vol-wrap">LINE
+                    <input id="lyricsLine" type="range" min="1.2" max="2.2" step="0.1" value="1.6" style="width:60px" />
+                  </label>
+                  <button id="btnBindSelectionLine" class="menu-active" title="Прив'язати виділений на таймлайні фрагмент (Shift+Drag) як [start -> end] до поточного рядка тексту">BIND SELECTION → LINE</button>
+                  <button id="btnMarkStart" class="menu-default" title="Поставити початок рядка на поточний час (F8)">START [F8]</button>
+                  <button id="btnMarkEnd" class="menu-default" title="Поставити кінець рядка і перейти до наступного (F9)">END [F9]</button>
+                  <button id="btnInsertTimecode" class="menu-default">+ [MM:SS]</button>
+                  <button id="btnLyricsUndo" class="menu-default" title="Отменить (Ctrl+Z)" disabled>↶</button>
+                  <button id="btnLyricsRedo" class="menu-default" title="Повторить (Ctrl+Y / Ctrl+Shift+Z)" disabled>↷</button>
+                  <button id="btnSaveLyrics" class="menu-default">SAVE</button>
+                  <button id="btnLyricsDock" class="menu-default" title="Пристикувати панель субтитрів на всю висоту зліва / справа або повернути в стек">DOCK: STACK</button>
+                </div>
+                <div class="lyrics-toolbar" style="border-top:1px solid var(--border-dim);padding-top:4px;">
+                  <span style="font-size:10px;color:var(--text-muted);text-transform:uppercase;" data-i18n="lbl.sub_export">ЭКСПОРТ СУБТИТРОВ:</span>
+                  <button class="menu-default sub-export-btn" data-fmt="srt" style="padding:2px 7px;font-size:10px;">.SRT</button>
+                  <button class="menu-default sub-export-btn" data-fmt="lrc" style="padding:2px 7px;font-size:10px;">.LRC (KARAOKE)</button>
+                  <button class="menu-default sub-export-btn" data-fmt="vtt" style="padding:2px 7px;font-size:10px;">.VTT</button>
+                  <input id="subImportInput" type="file" accept=".srt,.lrc,.vtt,.txt" hidden />
+                  <button id="btnSubImport" class="menu-default" data-i18n="btn.sub_import" style="padding:2px 7px;font-size:10px;margin-left:auto;">+ ИМПОРТ .SRT/.LRC/.VTT</button>
+                </div>
+                <div id="lyricsSplit" class="lyrics-split">
+                  <textarea id="lyricsEditor" class="lyrics-editor" spellcheck="false" data-i18n-ph="hint.lyrics_ph" placeholder="Вставьте текст песни. Выделите фрагмент на таймлайне (Shift+Drag), поставьте курсор в строку и нажмите [BIND SELECTION → LINE] — метки [start -> end] добавятся автоматически!"></textarea>
+                  <div id="lyricsPreview" class="lyrics-preview"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- PANEL 06: BEAT GRID & SECTION MARKERS -->
+            <section class="kaw-panel is-collapsed" data-panel="p06" tabindex="0">
+              <div class="panel-header">
+                <div class="panel-header-left">
+                  <span class="panel-toggle-glyph">+</span>
+                  <span data-i18n="panel.p06">PANEL 06: СЕТКА БИТА И МАРКЕРЫ СЕКЦИЙ</span>
+                </div>
+                <span class="panel-status-pill" id="bgStatusPill">NO GRID</span>
+              </div>
+              <div class="panel-body">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                  <label class="vol-wrap">BPM
+                    <input id="bgBpmInput" class="kaw-input" type="number" step="0.1" min="20" max="300" value="120.0" style="width:68px" />
+                  </label>
+                  <button id="btnBgTap" class="menu-default" title="Натискайте в ритм треку для визначення BPM">TAP TEMPO</button>
+                  <button id="btnBgHalf" class="menu-default" title="Поділити BPM на 2">0.5X</button>
+                  <button id="btnBgDouble" class="menu-default" title="Помножити BPM на 2">2X</button>
+                  <label class="vol-wrap">OFFSET
+                    <input id="bgOffsetMs" class="kaw-input" type="number" step="5" value="0" style="width:62px" />ms
+                  </label>
+                  <button id="btnBgSetDownbeat" class="menu-default" title="Задати 1-шу долю такту за поточним курсором">DOWNBEAT HERE</button>
+                  <button id="btnBgGenerate" class="menu-default" title="Побудувати сітку за BPM та Offset">GEN GRID</button>
+                  <button id="btnBgShow" class="menu-active" title="Показати/приховати сітку на таймлайні">SHOW GRID</button>
+                  <button id="btnBgSnap" class="menu-default" title="Прилипання Seek та Loop до найближчої долі такту">SNAP TO BEAT</button>
+                  <button id="btnBgSave" class="menu-active" style="margin-left:auto;">SAVE GRID</button>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--border-dim);padding-top:5px;">
+                  <input id="bgMarkerLabel" class="kaw-input" value="[Drop]" style="width:120px" placeholder="[Intro] / [Chorus]" />
+                  <button id="btnBgAddMarker" class="menu-default">+ MARKER AT CURSOR</button>
+                  <div id="bgMarkersList" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- PANEL 05: MASTERING RACK -->
+            <section id="panelMasterRack" class="kaw-panel" data-panel="p05" data-engine-cat="master" tabindex="0">
+              <div class="panel-header">
+                <div class="panel-header-left">
+                  <span class="panel-toggle-glyph">-</span>
+                  <span data-i18n="panel.p05">PANEL 05: МАСТЕР-РЭК (7 СТУПЕНЕЙ DSP)</span>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span class="panel-status-pill ok" id="masterStatusPill">READY</span>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                  <select id="masterPresetSelect" class="kaw-select" style="min-width:200px"></select>
+                  <input id="masterLabelInput" class="kaw-input" value="Streaming Clean" style="width:140px" title="Метка версии в дереве рендеров" />
+                  <select id="mBitDepth" class="kaw-select">
+                    <option value="24">24-bit WAV</option>
+                    <option value="16">16-bit WAV + TPDF Dither</option>
+                  </select>
+                  <label class="vol-wrap" title="Плавний кросфейд на стиках фрагмента (мс)">XFADE
+                    <input id="mCrossfadeMs" class="kaw-input" type="number" min="0" max="500" step="5" value="40" style="width:52px" />ms
+                  </label>
+                  <button id="btnPreviewLoopMaster" class="menu-default" title="Швидкий рендер тільки вирізаного Loop-фрагмента">PREVIEW LOOP</button>
+                  <button id="btnApplySelectionMaster" class="menu-active slot-b-active" title="Застосувати зміни ТІЛЬКИ до виділеного фрагмента (Shift+Drag на таймлайні) і вклеїти в повний трек із кросфейдом">APPLY TO SELECTION</button>
+                  <button id="btnRenderMaster" class="menu-active" title="Отрендерити весь трек і завантажити в Слот B">RENDER FULL TO B</button>
+                </div>
+
+                <div class="master-modules-grid">
+                  <div class="dsp-module" data-mod="eq">
+                    <div class="dsp-module-hdr">
+                      <span>01 SUBTRACTIVE EQ</span>
+                      <button type="button" id="mEqPower" class="mod-power-btn" data-active="1">ON</button>
+                    </div>
+                    <div class="dsp-row"><span>HPF Hz</span><input id="mHpfHz" type="range" min="15" max="60" step="1" value="26" /><span class="dsp-val" id="mHpfHzVal">26</span></div>
+                    <div class="dsp-row"><span>300Hz dB</span><input id="mCut1Db" type="range" min="-6" max="3" step="0.2" value="-1.2" /><span class="dsp-val" id="mCut1DbVal">-1.2</span></div>
+                    <div class="dsp-row"><span>4.2kHz dB</span><input id="mCut2Db" type="range" min="-6" max="3" step="0.2" value="-1.0" /><span class="dsp-val" id="mCut2DbVal">-1.0</span></div>
+                    <div class="dsp-row"><span>Low Shf</span><input id="mLowShelf" type="range" min="-4" max="6" step="0.2" value="0" /><span class="dsp-val" id="mLowShelfVal">0</span></div>
+                    <div class="dsp-row"><span>High Shf</span><input id="mHighShelf" type="range" min="-4" max="6" step="0.2" value="0.8" /><span class="dsp-val" id="mHighShelfVal">0.8</span></div>
+                  </div>
+
+                  <div class="dsp-module" data-mod="ms">
+                    <div class="dsp-module-hdr">
+                      <span>02 M/S &amp; BASS MONO</span>
+                      <button type="button" id="mMsPower" class="mod-power-btn" data-active="1">ON</button>
+                    </div>
+                    <div class="dsp-row"><span>Mono &lt;Hz</span><input id="mBassMonoHz" type="range" min="0" max="200" step="5" value="115" /><span class="dsp-val" id="mBassMonoHzVal">115</span></div>
+                    <div class="dsp-row"><span>Width</span><input id="mStereoWidth" type="range" min="0" max="1.6" step="0.02" value="1.05" /><span class="dsp-val" id="mStereoWidthVal">1.05</span></div>
+                  </div>
+
+                  <div class="dsp-module" data-mod="multiband">
+                    <div class="dsp-module-hdr">
+                      <span>03 MULTIBAND DYNAMICS</span>
+                      <button type="button" id="mMbPower" class="mod-power-btn" data-active="1">ON</button>
+                    </div>
+                    <div class="dsp-row"><span>Low Rat</span><input id="mMbLowRatio" type="range" min="1" max="5" step="0.1" value="1.8" /><span class="dsp-val" id="mMbLowRatioVal">1.8</span></div>
+                    <div class="dsp-row"><span>Mid Rat</span><input id="mMbMidRatio" type="range" min="1" max="5" step="0.1" value="1.6" /><span class="dsp-val" id="mMbMidRatioVal">1.6</span></div>
+                    <div class="dsp-row"><span>High Rat</span><input id="mMbHighRatio" type="range" min="1" max="5" step="0.1" value="2.0" /><span class="dsp-val" id="mMbHighRatioVal">2.0</span></div>
+                  </div>
+
+                  <div class="dsp-module" data-mod="glue">
+                    <div class="dsp-module-hdr">
+                      <span>04 SATURATOR &amp; GLUE</span>
+                      <button type="button" id="mGluePower" class="mod-power-btn" data-active="1">ON</button>
+                    </div>
+                    <div class="dsp-row"><span>Drive %</span><input id="mSatDrive" type="range" min="0" max="100" step="1" value="15" /><span class="dsp-val" id="mSatDriveVal">15</span></div>
+                    <div class="dsp-row"><span>Glue Rat</span><input id="mGlueRatio" type="range" min="1" max="4" step="0.1" value="1.6" /><span class="dsp-val" id="mGlueRatioVal">1.6</span></div>
+                  </div>
+
+                  <div class="dsp-module is-off" data-mod="reference">
+                    <div class="dsp-module-hdr">
+                      <span>05 REFERENCE MATCH (R)</span>
+                      <button type="button" id="mRefPower" class="mod-power-btn is-off" data-active="0">OFF</button>
+                    </div>
+                    <div class="dsp-row"><span>Mix %</span><input id="mRefMix" type="range" min="0" max="100" step="5" value="0" /><span class="dsp-val" id="mRefMixVal">0</span></div>
+                    <div style="font-size:9px;color:var(--text-muted);" data-i18n="hint.ref_match">Загрузите эталон в Слот R и нажмите ON для спектрального подмешивания.</div>
+                  </div>
+
+                  <div class="dsp-module" data-mod="limiter">
+                    <div class="dsp-module-hdr">
+                      <span>06 TRUE PEAK LIMITER</span>
+                      <button type="button" id="mLimPower" class="mod-power-btn" data-active="1">ON</button>
+                    </div>
+                    <button type="button" id="btnMasterVst3Badge" class="vst3-stage-badge" title="Stage 6.5: VST3-цепочка применяется между блоками 05 и 06 (до лимитера). Клик — открыть PANEL 07.">
+                      <span>↳ STAGE 6.5 VST3</span>
+                      <strong id="masterVst3BadgeCount">[0 ACTIVE]</strong>
+                    </button>
+                    <div class="dsp-row"><span>LUFS</span><input id="mTargetLufs" type="range" min="-18" max="-7" step="0.5" value="-14" /><span class="dsp-val" id="mTargetLufsVal">-14</span></div>
+                    <div class="dsp-row"><span>dBTP</span><input id="mCeilingDbtp" type="range" min="-2.0" max="-0.1" step="0.1" value="-1.0" /><span class="dsp-val" id="mCeilingDbtpVal">-1.0</span></div>
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--border-dim);padding-top:5px;">
+                  <span style="font-size:10px;color:var(--text-muted);text-transform:uppercase;" data-i18n="lbl.export_active">ЭКСПОРТ АКТИВНОГО СЛОТА:</span>
+                  <button class="menu-default export-audio-btn" data-fmt="wav24" style="padding:2px 7px;font-size:10px;">WAV 24-BIT</button>
+                  <button class="menu-default export-audio-btn" data-fmt="wav16" style="padding:2px 7px;font-size:10px;">WAV 16-BIT + TPDF</button>
+                  <button class="menu-default export-audio-btn" data-fmt="flac" style="padding:2px 7px;font-size:10px;">FLAC</button>
+                  <button class="menu-default export-audio-btn" data-fmt="mp3_320" style="padding:2px 7px;font-size:10px;">MP3 320K</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- PANEL 07: VST3 PLUGINS (PEDALBOARD HOST) -->
+            <section class="kaw-panel is-collapsed" data-panel="p07" data-engine-cat="vst3_plugins" tabindex="0">
+              <div class="panel-header">
+                <div class="panel-header-left">
+                  <span class="panel-toggle-glyph">+</span>
+                  <span data-i18n="panel.p07">PANEL 07: VST3 ПЛАГИНЫ (PEDALBOARD HOST)</span>
+                </div>
+                <span class="panel-status-pill" id="vst3ActiveCount">0 ACTIVE</span>
+              </div>
+              <div class="panel-body">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                  <select id="vst3AddSelect" class="kaw-select" style="flex:1;min-width:200px;"></select>
+                  <button id="btnVst3Add" class="menu-active">+ ADD TO CHAIN</button>
+                  <button id="btnVst3Rescan" class="menu-default" title="Пересканировать plugins/vst3 и системную папку VST3">↻ RESCAN</button>
+                </div>
+                <div id="vst3ChainContainer" style="display:flex;flex-direction:column;gap:6px;">
+                  <div style="font-size:10px;color:var(--text-muted);padding:4px;">Цепочка VST3 пуста. Выберите плагин выше и нажмите [+ ADD TO CHAIN] — он автоматически применится в Мастер-реке (Preview / Region / Full Render).</div>
+                </div>
+              </div>
+            </section>
+
+            <!-- PANEL HELP: CONTEXTUAL DYNAMIC HELP -->
+            <section class="kaw-panel is-collapsed" data-panel="p_help" tabindex="0">
+              <div class="panel-header">
+                <div class="panel-header-left">
+                  <span class="panel-toggle-glyph">+</span>
+                  <span data-i18n="panel.p_help">PANEL HELP: СПРАВКА ПО ФУНКЦИЯМ</span>
+                </div>
+                <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                  <button id="btnHelpBack" class="menu-default" style="padding:1px 6px;font-size:10px;" title="Назад по истории" disabled>←</button>
+                  <button id="btnHelpFwd" class="menu-default" style="padding:1px 6px;font-size:10px;" title="Вперёд по истории" disabled>→</button>
+                  <button id="btnHelpFreeze" class="menu-default" style="padding:1px 6px;font-size:10px;" title="Зафиксировать текущий раздел справки">❄ FREEZE</button>
+                  <button id="btnHelpLayout" class="menu-default" style="padding:1px 6px;font-size:10px;" title="Переключить компоновку: STACK / HALF (50%) / DOCK RIGHT / DOCK LEFT">STACK</button>
+                </div>
+              </div>
+              <div class="panel-body help-panel-body">
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <select id="helpSectionSelect" class="kaw-select" style="flex:1;font-size:10px;"></select>
+                </div>
+                <div id="helpPanelContent" class="help-content"></div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <aside id="studioHelpDockRight" class="studio-help-dock"></aside>
+        <aside id="studioLyricsDockRight" class="studio-lyrics-dock"></aside>
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- FULLSCREEN TAB 3: НАСТРОЙКИ                              -->
+    <!-- ======================================================== -->
+    <div id="tab-settings" class="tab-view">
+      <div class="settings-grid">
+        <!-- LEFT COLUMN: PATHS, BACKUP, STORAGE, THEME SANDBOX -->
+        <div style="display:flex;flex-direction:column;gap:var(--grid-gap);">
+          <div class="side-card">
+            <div class="side-card-header">
+              <span>ПУТИ ХРАНЕНИЯ, ЭКСПОРТА И БЭКАП БД</span>
+              <span id="cfgSaveMsg" style="color:var(--status-ok)"></span>
+            </div>
+            <div class="side-card-body">
+              <table class="meta-kv-table">
+                <tr><td>Import Dir</td><td><input id="cfgImportDir" class="kaw-input" style="width:100%" /></td></tr>
+                <tr><td>Export Dir</td><td><input id="cfgExportDir" class="kaw-input" style="width:100%" /></td></tr>
+                <tr><td>Backup Dir</td><td><input id="cfgBackupDir" class="kaw-input" style="width:100%" /></td></tr>
+              </table>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <button id="btnSaveConfig" class="menu-active">СОХРАНИТЬ ПУТИ</button>
+                <button id="btnBackupDb" class="menu-default">БЭКАП БД (SQLITE WAL SAFE)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-header">
+              <span>ДИСК, РАЗМЕР БАЗЫ И КЭША</span>
+              <div style="display:flex;gap:4px;">
+                <button id="btnRefreshStorage" class="mini-btn">ОБНОВИТЬ</button>
+                <button id="btnClearCache" class="mini-btn del">ОЧИСТИТЬ .CACHE</button>
+              </div>
+            </div>
+            <div class="side-card-body">
+              <table class="meta-kv-table" id="storageStatsBody"></table>
+            </div>
+          </div>
+
+          <!-- THEME SANDBOX -->
+          <div id="themeSandbox" class="side-card">
+            <div class="side-card-header">
+              <span>ПЕСОЧНИЦА ТЕМ (LIVE PREVIEW)</span>
+              <div style="display:flex;gap:4px;">
+                <input id="themeSaveName" class="kaw-input" placeholder="user_default" value="user_default" style="width:110px" />
+                <button id="btnThemeSave" class="menu-active" style="padding:2px 6px;font-size:10px;">СОХРАНИТЬ</button>
+                <button id="btnThemeCancel" class="menu-default" style="padding:2px 6px;font-size:10px;">ОТМЕНИТЬ</button>
+                <button id="btnThemeReset" class="menu-default" style="padding:2px 6px;font-size:10px;">ЗАВОДСКИЕ</button>
+              </div>
+            </div>
+            <div class="side-card-body">
+              <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:11px;color:var(--text-muted);">
+                <label style="display:flex;align-items:center;gap:4px;"><input id="chkScanlines" type="checkbox" /> CRT Scanlines</label>
+                <label style="display:flex;align-items:center;gap:4px;"><input id="chkVignette" type="checkbox" /> CRT Vignette</label>
+                <label style="display:flex;align-items:center;gap:4px;"><input id="chkGlow" type="checkbox" /> Phosphor Glow</label>
+                <span>Canvas <input type="color" data-var="--bg-canvas" /></span>
+                <span>Panel <input type="color" data-var="--bg-panel" /></span>
+                <span>Void <input type="color" data-var="--bg-void" /></span>
+                <span>Slot A <input type="color" data-var="--slot-a" /></span>
+                <span>Slot B <input type="color" data-var="--slot-b" /></span>
+                <span>Slot R <input type="color" data-var="--slot-r" /></span>
+              </div>
+              <table class="theme-table">
+                <thead>
+                  <tr><th>Класс</th><th>Текст</th><th>Фон</th><th>Рамка</th><th>Шрифт</th><th>W</th><th>Size</th></tr>
+                </thead>
+                <tbody id="themeClassesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: WORKERS (ENABLE/DISABLE), PERF, PACKAGES SEMVER, MODULES -->
+        <div style="display:flex;flex-direction:column;gap:var(--grid-gap);">
+          <div class="side-card">
+            <div class="side-card-header">
+              <span>ВОРКЕРЫ И ДВИЖКИ (ON/OFF БЕЗ УДАЛЕНИЯ)</span>
+            </div>
+            <div class="side-card-body">
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <span class="inline-metric" id="sysHealthBadge"><span class="lbl">SYS:</span> CHECKING...</span>
+                <span class="inline-metric" id="gpuHealthBadge"><span class="lbl">GPU:</span> --</span>
+              </div>
+              <table class="engines-table">
+                <thead>
+                  <tr><th>On</th><th>Engine ID</th><th>Cat</th><th>HW</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody id="enginesTableBody"></tbody>
+              </table>
+              <pre id="engineInstallLog" class="engine-log-box"></pre>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-header">
+              <span>КОНТРОЛЬ ВЕРСИЙ БИБЛИОТЕК (SEMVER)</span>
+              <button id="btnCheckPkgUpdates" class="mini-btn a-on">ПРОВЕРИТЬ ОБНОВЛЕНИЯ</button>
+            </div>
+            <div class="side-card-body">
+              <table class="engines-table">
+                <thead>
+                  <tr><th>Env</th><th>Package</th><th>Installed</th><th>PyPI</th><th>Risk</th></tr>
+                </thead>
+                <tbody id="packagesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-header">
+              <span>ЗАМЕРЫ ПРОИЗВОДИТЕЛЬНОСТИ ВОРКЕРОВ</span>
+            </div>
+            <div class="side-card-body">
+              <table class="engines-table">
+                <thead>
+                  <tr><th>Engine</th><th>Task</th><th>Duration</th><th>Status</th></tr>
+                </thead>
+                <tbody id="perfTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-header">
+              <span>СЕТЕВОЙ ДОСТУП (LAN WEB ACCESS) &amp; MOBILE</span>
+              <a class="mini-btn a-on" href="/?mode=mobile" style="text-decoration:none;">ПРЕВЬЮ MOBILE</a>
+            </div>
+            <div class="side-card-body">
+              <label style="display:flex;align-items:center;gap:6px;font-size:11px;">
+                <input id="cfgLanEnabled" type="checkbox" />
+                Включить доступ по локальной сети (<code>0.0.0.0:8765</code>)
+              </label>
+              <table class="meta-kv-table">
+                <tr><td>LAN URL</td><td><code id="cfgLanUrl">--</code></td></tr>
+                <tr>
+                  <td>LAN PIN (6 цифр)</td>
+                  <td style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <strong id="cfgLanPin" style="color:var(--slot-a);letter-spacing:0.2em;">------</strong>
+                    <button id="btnRegenPin" class="mini-btn">НОВЫЙ PIN</button>
+                  </td>
+                </tr>
+              </table>
+              <div id="cfgLanRestartHint" style="font-size:10px;color:var(--border-warn);"></div>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-header">
+              <span data-i18n="settings.lang_card">ЯЗЫК ИНТЕРФЕЙСА (LOCALIZATION)</span>
+            </div>
+            <div class="side-card-body">
+              <table class="meta-kv-table">
+                <tr>
+                  <td data-i18n="settings.lang_label">Язык приложения</td>
+                  <td>
+                    <select id="cfgUiLanguage" class="kaw-select" style="width:100%;">
+                      <option value="ru">Русский (RU)</option>
+                      <option value="uk">Українська (UA)</option>
+                      <option value="en">English (EN)</option>
+                    </select>
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-header">
+              <span data-i18n="settings.desktop_card">DESKTOP ОБОЛОЧКА &amp; СИСТЕМНЫЙ ТРЕЙ</span>
+            </div>
+            <div class="side-card-body" style="display:flex;flex-direction:column;gap:6px;">
+              <label style="display:flex;align-items:center;gap:6px;font-size:11px;">
+                <input id="cfgTrayEnabled" type="checkbox" />
+                Показывать иконку KAW в системном трее (рядом с часами)
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:11px;">
+                <input id="cfgTrayOnClose" type="checkbox" checked />
+                Сворачивать окно в трей при нажатии крестика (×), если трей включён
+              </label>
+              <div style="font-size:10px;color:var(--text-muted);">
+                При запуске через <code>KAW_Studio.vbs</code> открывается нативное окно WebView2 без браузера и консоли.
+              </div>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-header">
+              <span>СИСТЕМА ПОДСКАЗОК И СПРАВКА (HELP)</span>
+              <button id="btnToggleHelpModule" class="mini-btn a-on">МОДУЛЬ ПОМОЩИ: ON</button>
+            </div>
+            <div class="side-card-body" style="display:flex;flex-direction:column;gap:6px;">
+              <div style="font-size:10px;color:var(--text-muted);">
+                Если модуль выключен — <code>PANEL HELP</code> скрывается из Студии, а hover-балуны отключаются.
+              </div>
+              <table class="meta-kv-table">
+                <tr>
+                  <td>Задержка балуна</td>
+                  <td>
+                    <select id="cfgHelpDelayMs" class="kaw-select" style="width:100%;">
+                      <option value="500">500 мс (быстро)</option>
+                      <option value="700" selected>700 мс (оптимально)</option>
+                      <option value="1200">1200 мс (спокойно)</option>
+                      <option value="0">Выкл (только панель)</option>
+                    </select>
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-header">
+              <span>VST3 ПЛАГИНЫ (PORTABLE &amp; SYSTEM)</span>
+              <button id="btnToggleVst3Module" class="mini-btn a-on">МОДУЛЬ VST3: ON</button>
+            </div>
+            <div class="side-card-body" style="display:flex;flex-direction:column;gap:8px;">
+              <div style="font-size:10px;color:var(--text-muted);">
+                Локальная папка: <code id="vst3LocalDirLabel">./plugins/vst3</code> · Если модуль выключен — панель <code>PANEL 07</code> скрывается из Студии.
+              </div>
+              <div style="font-size:10px;color:var(--slot-a);text-transform:uppercase;">Каталог бесплатных Open-Source VST3 (1 клик)</div>
+              <table class="engines-table">
+                <thead><tr><th>Пакет</th><th>Размер</th><th>Статус</th></tr></thead>
+                <tbody id="vst3CatalogBody"></tbody>
+              </table>
+              <div style="font-size:10px;color:var(--slot-a);text-transform:uppercase;">Обнаруженные VST3 плагины</div>
+              <div style="max-height:200px;overflow-y:auto;">
+                <table class="engines-table">
+                  <thead><tr><th>Плагин</th><th>Источник</th><th>Доступ</th></tr></thead>
+                  <tbody id="vst3InstalledBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-header">
+              <span>МОДУЛИ: TELEGRAM BOT BRIDGE</span>
+              <span id="cfgBotTokenBadge" class="panel-status-pill">NO TOKEN</span>
+            </div>
+            <div class="side-card-body">
+              <label style="display:flex;align-items:center;gap:6px;font-size:11px;">
+                <input id="cfgTgEnabled" type="checkbox" />
+                Показать динамический таб <code>TELEGRAM ●</code> в шапке
+              </label>
+              <table class="meta-kv-table">
+                <tr>
+                  <td>Bot Token (.env)</td>
+                  <td style="display:flex;gap:4px;">
+                    <input id="cfgTgToken" type="password" class="kaw-input" placeholder="123456:ABC-DEF..." style="flex:1" />
+                    <button id="btnSaveBotToken" class="mini-btn a-on">SAVE</button>
+                  </td>
+                </tr>
+                <tr><td>Owner TG ID</td><td><input id="cfgTgOwnerId" class="kaw-input" placeholder="Привязывается через /pair" style="width:100%" /></td></tr>
+              </table>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button id="btnSettingsStartBot" class="menu-active" style="padding:2px 8px;font-size:10px;">START BOT</button>
+                <button id="btnSettingsStopBot" class="menu-default" style="padding:2px 8px;font-size:10px;">STOP BOT</button>
+              </div>
+              <div style="border-top:1px solid var(--border-dim);padding-top:6px;margin-top:2px;">
+                <div style="font-size:10px;color:var(--slot-a);text-transform:uppercase;margin-bottom:4px;">Пресеты мастеринга, доступные в боте</div>
+                <div id="cfgBotPresetsList" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- DYNAMIC FULLSCREEN TAB: REPORT VIEWER                    -->
+    <!-- ======================================================== -->
+    <div id="tab-report" class="tab-view">
+      <div class="side-card" style="height:calc(100vh - 58px);display:flex;flex-direction:column;">
+        <div class="side-card-header">
+          <span id="reportTabTitle">ОТЧЁТ ОБ АНАЛИЗЕ И ИСТОРИЯ РЕДАКТИРОВАНИЯ</span>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <a id="btnReportTabDlMd" class="mini-btn" href="#" style="text-decoration:none;">↓ .MD</a>
+            <a id="btnReportTabDlJson" class="mini-btn" href="#" style="text-decoration:none;">↓ .JSON</a>
+            <a id="btnReportTabDlHtml" class="mini-btn a-on" href="#" style="text-decoration:none;">↓ .HTML</a>
+            <button id="btnCloseReportTab" class="mini-btn del">× ЗАКРЫТЬ</button>
+          </div>
+        </div>
+        <iframe id="reportViewerFrame" style="flex:1;width:100%;border:none;background:#111318;"></iframe>
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- DYNAMIC FULLSCREEN TAB 4: TELEGRAM BOT ACTIVITY          -->
+    <!-- ======================================================== -->
+    <div id="tab-telegram" class="tab-view">
+      <div class="side-card">
+        <div class="side-card-header">
+          <span>TELEGRAM BOT ACTIVITY MONITOR (DETACHABLE THIN ADAPTER)</span>
+          <span id="tgTabStatusPill" class="panel-status-pill">STOPPED</span>
+        </div>
+        <div class="side-card-body" style="gap:8px;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <button id="btnTgStart" class="menu-active">▶ START BOT</button>
+            <button id="btnTgStop" class="menu-default">■ STOP BOT</button>
+            <button id="btnTgGenPair" class="menu-default">GENERATE /pair CODE</button>
+            <span class="inline-metric" id="tgPairCodeBox" style="display:none;"><span class="lbl">/pair</span> <strong id="tgPairCodeVal">------</strong></span>
+            <span class="inline-metric" id="tgOwnerBadge" style="margin-left:auto;"><span class="lbl">OWNER:</span> --</span>
+          </div>
+          <div style="font-size:10px;color:var(--text-muted);">
+            Для автономного запуска без окна GUI используйте <code>start_kaw_bot.bat</code>. При запуске <code>start_kaw.bat</code> интерфейс автоматически подхватит работающего бота.
+          </div>
+          <pre id="botLogsBox" class="engine-log-box" style="display:block;max-height:calc(100vh - 230px);min-height:220px;"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- SMART SHUTDOWN BAR (WHEN BOT IS RUNNING IN BACKGROUND) -->
+    <div id="smartExitOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:250;align-items:center;justify-content:center;">
+      <div class="side-card" style="width:100%;max-width:420px;border-color:var(--slot-a);">
+        <div class="side-card-header"><span>ВЫХОД ИЗ KAW — TELEGRAM БОТ АКТИВЕН</span></div>
+        <div class="side-card-body" style="gap:10px;">
+          <div style="font-size:12px;">Telegram-бот сейчас работает в фоне. Оставить его запущенным (Headless Core) или остановить всё?</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;">
+            <button id="btnExitKeepBot" class="menu-active">ОСТАВИТЬ БОТА В ФОНЕ</button>
+            <button id="btnExitStopAll" class="menu-default" style="border-color:var(--border-err);color:var(--border-err);">ОСТАНОВИТЬ ВСЁ</button>
+            <button id="btnExitCancel" class="menu-default">ОТМЕНА</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart Contextual Hover Balloon -->
+  <div id="kawHelpBalloon" class="help-balloon" role="tooltip"></div>
+
+  <script type="module" src="/static/js/app.js?v=4"></script>
+</body>
+</html>

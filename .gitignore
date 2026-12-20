@@ -1,0 +1,32 @@
+# Secrets & Local User Configuration
+.env
+kaw_config.json
+
+# Release Archives
+*.zip
+
+# Databases, Media & User Outputs
+catalog.db
+catalog.db-wal
+catalog.db-shm
+media_pool/*
+!media_pool/.gitkeep
+renders/*
+!renders/.gitkeep
+backups/*
+!backups/.gitkeep
+.cache/
+logs/
+
+# Python Virtual Environments & Bundled Binaries
+env_core/
+engines/
+python/
+bin/
+__pycache__/
+*.pyc
+*.pyo
+
+# User Themes & Optional Downloaded VST3s
+themes/user_default.json
+plugins/vst3/*.vst3
